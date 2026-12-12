@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Evaluación de los bloques de interacción]{Evaluación de los bloques de interacción frente a M4}
+    \label{tab:bloques}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm} L r r r c@{}}
+      \toprule
+      Bloque & Términos & Parámetros & $\Delta$BIC & $\Delta R^2_{CV}\times1000$ & ¿Entra? \\
+      \midrule
+      Género × ciclo de vida & sexo $\times$ edad, estado conyugal y menores en el hogar & 7 & $-$417 a $-$291 & 1.25 a 1.73 & Sí \\
+      Escolaridad × edad & nivel educativo $\times$ edad & 14 & $-$666 a $-$467 & 1.97 a 3.00 & Sí \\
+      Región × localidad & región $\times$ tamaño de localidad & 9 & $-$324 a $-$120 & 0.72 a 1.58 & Sí \\
+      Escolaridad × territorio & nivel educativo $\times$ región y $\times$ tamaño de localidad & 42 & 269 a 396 & $-$0.11 a 0.43 & No \\
+      Género × territorio & sexo $\times$ región y $\times$ tamaño de localidad & 6 & $-$464 a $-$131 & 0.67 a 1.75 & Sí \\
+      Ocupación × localidad & división ocupacional $\times$ tamaño de localidad & 30 & 112 a 160 & 0.44 a 0.56 & No \\
+      Inserción laboral & subordinación $\times$ seguridad social y $\times$ horas & 7 & $-$924 a $-$598 & 2.42 a 3.32 & Sí \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[Cada bloque se agrega por separado a M4. Se muestran el mínimo y el máximo de los cuatro años. Regla fijada antes de estimar: el bloque entra si en los cuatro años $\Delta\text{BIC}<0$ y $\Delta R^2_{CV}>0$.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+  \end{threeparttable}
+\end{table}

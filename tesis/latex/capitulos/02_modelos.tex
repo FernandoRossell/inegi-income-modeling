@@ -1,0 +1,637 @@
+% ===========================================================================
+% Capítulo 2. Modelos, regresiones y verificación de supuestos
+% Fuente del texto: tesis/borrador/02_modelos.md
+% Los cuadros con datos se generan desde outputs/ (ver notas del borrador).
+% ===========================================================================
+\chapter{Modelos, regresiones y verificación de supuestos}\label{cap:modelos}
+
+En este capítulo presento los modelos que estimé, en el orden en que los fui construyendo. Para cada uno explico qué buscaba, qué encontré y qué cambié a partir de ello. Incluyo las pruebas con las que verifiqué los supuestos de la regresión y los arreglos que adopté cuando un supuesto fallaba. Los resultados sustantivos, es decir, qué se asocia con el ingreso y cómo cambió entre 2018 y 2024, van en el capítulo~3.
+
+El recorrido tuvo tres etapas, cada una con su notebook:
+
+\begin{enumerate}
+  \item un primer modelo de diagnóstico con el levantamiento de 2024 (\nb{13});
+  \item un modelo común para los cuatro años, con el que probé si los determinantes cambiaban en el tiempo (\nb{14});
+  \item una escalera de especificaciones evaluada fuera de muestra, que llevó al modelo final (\nb{15}).
+\end{enumerate}
+
+La interpretación del modelo final y sus pruebas de robustez están en el \nb{16} y se presentan en el capítulo~3.
+
+% ---------------------------------------------------------------------------
+\section{Punto de partida: la ecuación de ingresos de Mincer}\label{sec:mincer}
+
+La referencia teórica del modelo es la ecuación de ingresos de \textcite{mincer1974}, que relaciona el logaritmo del ingreso con la escolaridad y la experiencia laboral:
+\begin{equation}\label{eq:mincer}
+  \ln w_i = \beta_0 + \beta_1 S_i + \beta_2 X_i + \beta_3 X_i^2 + u_i, \qquad \beta_2 > 0,\ \beta_3 < 0.
+\end{equation}
+En ella, $S_i$ son los años de escolaridad y $X_i$ la experiencia. El coeficiente $\beta_1$ se interpreta como el rendimiento de un año adicional de escuela, y los signos de $\beta_2$ y $\beta_3$ describen un perfil cóncavo: el ingreso crece con la experiencia, pero a una tasa cada vez menor. Es la especificación más usada en economía laboral para describir los determinantes del ingreso \parencite{heckman2006}.
+
+\textbf{Por qué en logaritmos.} Elegí el logaritmo por dos razones:
+
+\begin{itemize}
+  \item \textbf{Lectura porcentual:} el coeficiente de una variable binaria se traduce en una diferencia porcentual con $100[\exp(\beta) - 1]$.
+  \item \textbf{Comparabilidad entre años:} como expliqué en la sección~\ref{sec:deflactor}, las diferencias de logaritmos no dependen del nivel de precios. Por eso puedo comparar brechas entre años sin deflactar.
+\end{itemize}
+
+En la sección~\ref{sec:escala_log} verifico con el perfil de Box--Cox que esta escala es adecuada para los datos.
+
+\textbf{Cómo extendí la ecuación.} Mi modelo parte de la ecuación de Mincer, con cuatro cambios:
+
+\begin{itemize}
+  \item \textbf{Escolaridad por niveles:} uso el nivel educativo concluido en lugar de los años de escolaridad. Los años solo se pueden aproximar con la ENIGH, y la prima por nivel es más fácil de interpretar.
+  \item \textbf{Edad en lugar de experiencia:} la experiencia potencial depende de esos mismos años aproximados. En la sección~\ref{sec:forma_funcional} muestro que con la edad el ajuste es prácticamente igual.
+  \item \textbf{Variables adicionales:} agrego características laborales, del hogar y del territorio.
+  \item \textbf{Interacciones:} permito que algunas asociaciones dependan del sexo, de la edad, del tipo de trabajo o del territorio.
+\end{itemize}
+
+\textbf{Variable dependiente y estimación.} La variable dependiente es $\ln(1+y_i)$, con $y_i$ el ingreso laboral y de negocio trimestral nominal de la persona (sección~\ref{sec:universo}). Estimé cada modelo por mínimos cuadrados ordinarios (MCO), por separado para cada año. Los errores estándar están agrupados por hogar \parencite{liang1986,cameron2015}, porque las personas de un mismo hogar comparten choques que el modelo no observa, como el lugar donde viven, sus redes o un negocio familiar.
+
+Todos los coeficientes son \emph{asociaciones condicionadas}, no efectos causales. El modelo no tiene una estrategia de identificación, y variables omitidas como la habilidad o la calidad de la educación pueden sesgarlos \parencite{angrist2009}.
+
+Implementé todo en Python, con \texttt{statsmodels} para la estimación y las pruebas \parencite{seabold2010} y \texttt{scikit-learn} para la partición de la muestra y los diagnósticos complementarios \parencite{pedregosa2011}.
+
+% ---------------------------------------------------------------------------
+\section{Herramientas utilizadas}\label{sec:herramientas}
+
+El Cuadro~\ref{tab:herramientas} reúne los modelos y las herramientas que usé, para qué sirvió cada uno y en qué notebook está. Las secciones siguientes los presentan en orden.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Modelos y herramientas utilizados}
+    \label{tab:herramientas}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.4cm} L r@{}}
+      \toprule
+      Modelo o herramienta & Para qué lo usé & Notebooks \\
+      \midrule
+      \multicolumn{3}{@{}l}{\textit{Modelos de la media condicional}} \\
+      MCO en pesos y en logaritmo, 2024 & Primer diagnóstico: elegir la escala y revisar supuestos & \nbnum{13} \\
+      MCO anual con una especificación común (M0) & Comparar los cuatro años con las mismas variables y referencias & \nbnum{14} \\
+      MCO combinado con interacciones con año y pruebas de Wald & Probar si los coeficientes cambiaron entre años & \nbnum{14} \\
+      Escalera de especificaciones M0 a M5 & Mejorar la especificación sin sobreajustar & \nbnum{15} \\
+      M3 (sin ocupación ni sector) & Medir la asociación total de la escolaridad & \nbnum{15}, \nbnum{16} \\
+      M5 (modelo final) y M5 con entidad & Determinantes del ingreso y efectos estatales & \nbnum{15}, \nbnum{16} \\
+      \addlinespace
+      \multicolumn{3}{@{}l}{\textit{Estimadores alternativos y extensiones}} \\
+      Mínimos cuadrados generalizados factibles (FGLS) por estrato & Precisión ante varianza distinta por grupo & \nbnum{15} \\
+      Estimador robusto de Huber & Sensibilidad a residuos extremos & \nbnum{15}, \nbnum{16} \\
+      Regresión cuantílica & Asociaciones en distintos puntos de la distribución & \nbnum{15}, \nbnum{16} \\
+      Ecuaciones separadas por subordinación y por tamaño de localidad & Diferencias entre grupos en todos los coeficientes & \nbnum{15}, \nbnum{16} \\
+      Contracción bayesiana empírica & Corregir el ruido muestral de los efectos estatales & \nbnum{15} \\
+      \addlinespace
+      \multicolumn{3}{@{}l}{\textit{Diagnóstico y lectura}} \\
+      Validación cruzada agrupada por hogar & Medir el ajuste fuera de muestra & \nbnum{13}, \nbnum{15} \\
+      RESET, Breusch--Pagan, Jarque--Bera, GVIF y distancia de Cook & Verificar los supuestos de la regresión & \nbnum{13}, \nbnum{15} \\
+      Componentes principales y árbol de regresión & Diagnóstico complementario de las variables & \nbnum{13} \\
+      Perfil de Box--Cox & Justificar la escala logarítmica & \nbnum{15}, \nbnum{16} \\
+      Corrección de Duan & Expresar predicciones en pesos promedio & \nbnum{15} \\
+      Efectos promedio contrafactuales y corrección de Holm & Interpretar el modelo con interacciones y probar cambios & \nbnum{16} \\
+      MCO ponderado y errores agrupados por UPM & Sensibilidad a los ponderadores y al diseño muestral & \nbnum{14}, \nbnum{16} \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro{elaboración propia; notebooks~\nbnum{13} a \nbnum{16}.}
+  \end{threeparttable}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{El primer modelo: diagnóstico con 2024}\label{sec:diagnostico2024}
+
+Empecé con un solo año, el más reciente, para conocer el comportamiento de los datos antes de comparar levantamientos. Lo que decidiera con 2024 no se trasladaría automáticamente a otros años (sección~\ref{sec:fuente}).
+
+\textbf{Una primera versión que corregí.} La primera versión de este diagnóstico tenía tres problemas que encontré al revisarla:
+
+\begin{itemize}
+  \item \textbf{Mezclaba niveles de observación:} incluía variables del hogar, como la escolaridad y el sexo de la jefatura, el tamaño del hogar y el número de menores, junto a las de la persona. Para quien es jefe o jefa del hogar, esas variables repiten sus propias características.
+  \item \textbf{No tenía criterios explícitos:} planeaba seleccionar variables por su significancia en 2024, lo que funcionaba como una caja negra.
+  \item \textbf{No verificaba los supuestos:} no revisaba de forma sistemática los supuestos de la regresión.
+\end{itemize}
+
+La corregí en tres sentidos:
+
+\begin{itemize}
+  \item \textbf{Variables de la persona:} dejé solo variables individuales, laborales y territoriales.
+  \item \textbf{Criterios explícitos:} fijé criterios de selección (sustantivos, de granularidad, de calidad, de redundancia, de aporte y de parsimonia) sin selección automática por pasos.
+  \item \textbf{Diagnóstico completo:} agregué los resúmenes completos de \texttt{statsmodels} y las pruebas y gráficas estándar de los supuestos, en pesos y en logaritmo.
+\end{itemize}
+
+\textbf{Especificación.} El modelo incluye doce variables:
+
+\begin{itemize}
+  \item edad, sexo y nivel educativo;
+  \item parentesco y lengua indígena;
+  \item número de trabajos y horas trabajadas;
+  \item seguridad social, subordinación y contrato;
+  \item región y tamaño de localidad.
+\end{itemize}
+
+En total son 52 columnas más el intercepto. Separé la muestra en entrenamiento (80\% de los hogares) y validación (20\%), asignando hogares completos para que ninguno quedara repartido entre ambas partes. Estimé la misma especificación con el ingreso en pesos y con su logaritmo.
+
+\input{cuadros/cap2_diagnostico13}
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Gráficas de diagnóstico del primer modelo, 2024}
+  \label{fig:diagnostico13}
+  {\small (a) Ingreso en pesos}\par\smallskip
+  \includegraphics[width=\textwidth]{cap2_diagnostico13_pesos}\par\medskip
+  {\small (b) Logaritmo del ingreso}\par\smallskip
+  \includegraphics[width=\textwidth]{cap2_diagnostico13_log}
+  \fuentefigura[Residuos frente a ajustados, gráfica Q-Q, escala-ubicación, distribución de residuos, residuos estudentizados frente a apalancamiento, distancia de Cook, observado frente a predicho y errores de validación.]{elaboración propia con datos de la ENIGH 2024 (INEGI); \nb{13}.}
+\end{figure}
+
+El Cuadro~\ref{tab:diagnostico13} y la Figura~\ref{fig:diagnostico13} resumen lo que aprendí:
+
+\begin{itemize}
+  \item \textbf{La escala en pesos no funciona.} El modelo en pesos explica 6.7\% de la varianza; el mismo modelo en logaritmo, 45.7\%. En pesos, los residuos están dominados por la cola derecha, hay observaciones con apalancamiento de 1 y la prueba de Jarque--Bera llega a $7.45 \times 10^{12}$. La prueba de Breusch--Pagan no rechaza la homocedasticidad en pesos, pero no porque la varianza sea constante: unos cuantos residuos enormes dominan la regresión auxiliar de la prueba. En logaritmo los residuos son mucho más simétricos.
+  \item \textbf{La varianza no es constante.} En logaritmo, la prueba de Breusch--Pagan rechaza con claridad la homocedasticidad. Por eso uso errores estándar robustos, agrupados por hogar.
+  \item \textbf{La forma funcional es incorrecta.} La prueba RESET rechaza en ambas escalas: alguna variable no se relaciona linealmente con el ingreso. Esto motivó la exploración de la forma funcional del \nb{15} (sección~\ref{sec:forma_funcional}).
+  \item \textbf{La colinealidad alta tiene una explicación.} El GVIF ajustado es menor que 1.34 en todas las variables, salvo en subordinación (2.75) y contrato (2.65). La causa es el diseño del cuestionario: sus categorías \textit{No aplica} se solapan, porque quien no tiene trabajo principal tampoco tiene contrato. La resolví después reparametrizando estas variables (secciones~\ref{sec:colinealidad} y~\ref{sec:modelofinal}).
+  \item \textbf{No hay sobreajuste.} El error de validación en logaritmo (0.906) es apenas mayor que el de entrenamiento (0.888).
+\end{itemize}
+
+Como diagnóstico complementario estimé un análisis de componentes principales y un árbol de regresión:
+
+\begin{itemize}
+  \item \textbf{Componentes principales:} los dos primeros explican solo 41\% de la varianza de los regresores. No hay una estructura de pocas dimensiones que justificara reemplazar las variables por componentes.
+  \item \textbf{Árbol de regresión:} las variables que más reducen su error de validación son el nivel educativo, el contrato y las horas trabajadas, lo que coincide con la regresión.
+\end{itemize}
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{13}, ejecutado solo para 2024.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Un modelo común para los cuatro años}\label{sec:modelocomun}
+
+El siguiente paso fue estimar la misma especificación en los cuatro levantamientos, con las mismas variables, categorías y referencias. La especificación tiene dos versiones:
+
+\begin{itemize}
+  \item \textbf{Núcleo:} edad, horas y número de trabajos; sexo, lengua indígena, seguridad social, subordinación, contrato y tamaño de localidad; y la región.
+  \item \textbf{Ampliada:} el núcleo más el nivel educativo homologado en ocho categorías, con Secundaria como referencia.
+\end{itemize}
+
+La escolaridad requirió una homologación por código: en 2024 el código 08 pasó a significar Especialidad (sección~\ref{sec:catalogos}). Agrupé Especialidad, Maestría y Doctorado en Posgrado, siguiendo la clasificación de la Secretaría de Educación Pública. Normal y Técnica o comercial quedaron como grupos separados.
+
+\textbf{Tres formas de estimar.} Con esta especificación estimé:
+
+\begin{enumerate}
+  \item \textbf{Modelos anuales:} un MCO por año.
+  \item \textbf{Modelo combinado con efectos de año:} los cuatro años juntos, con un intercepto distinto para cada año.
+  \item \textbf{Modelo combinado con interacciones:} cada regresor interactuado con el año, con errores agrupados por hogar y año. Con este modelo probé, mediante pruebas de Wald, si cada coeficiente cambió entre levantamientos.
+\end{enumerate}
+
+Como sensibilidades estimé:
+
+\begin{itemize}
+  \item la versión en pesos;
+  \item la versión con entidad federativa en lugar de región;
+  \item una versión ponderada con el factor de expansión;
+  \item errores estándar HC3 \parencite{mackinnon1985}, que son robustos a la heterocedasticidad pero no al agrupamiento.
+\end{itemize}
+
+Llamo \textbf{M0} a la versión ampliada en logaritmo. El Cuadro~\ref{tab:regresionM0} presenta sus coeficientes.
+
+\input{cuadros/cap2_regresion_m0}
+
+\textbf{Lo que mostró este modelo:}
+
+\begin{itemize}
+  \item \textbf{La escolaridad importa.} Agregarla sube el $R^2$ de 0.393--0.414 a 0.426--0.446. En pesos, el mismo modelo explica entre 6.4\% y 11.3\% de la varianza.
+  \item \textbf{Los coeficientes cambian entre años.} La prueba conjunta de las 69 interacciones con año rechaza la igualdad ($\chi^2_{69} = 1{,}566.8$, $p < 0.001$). La única variable cuyo coeficiente no cambia es la de horas trabajadas ($\chi^2_3 = 3.6$, $p = 0.31$). Por eso estimé un modelo por año y no uno solo para todo el periodo.
+  \item \textbf{Algunos coeficientes no se pueden leer por separado.} Los coeficientes de \textit{Trabajo subordinado} (de $-0.76$ a $-0.99$) y de \textit{Contrato: no aplica} (de $-1.14$ a $-1.37$) son grandes y negativos, pero no se interpretan solos. Un trabajador independiente tiene la categoría \textit{No aplica} en contrato, y uno subordinado sin contrato tiene \textit{Sí} en subordinación. La diferencia entre ellos combina ambos coeficientes: en 2024 es $-0.762 + 1.139 = 0.377$ en logaritmo. En el modelo final resolví esto con un contraste conjunto (sección~\ref{sec:modelofinal}).
+  \item \textbf{La edad lineal esconde un perfil curvo.} El coeficiente de la edad es muy pequeño (de 0.002 a 0.004 por año), pero el ingreso sube con fuerza en la juventud y baja después de los 50 (Figura~\ref{fig:lowess}). Una recta promedia ambos tramos.
+\end{itemize}
+
+Volví a ejecutar este notebook completo más adelante y sus resultados fueron idénticos, byte por byte, a los de la primera ejecución. Fue la primera prueba de reproducibilidad del flujo.
+
+Con todo, el $R^2$ quedaba estancado alrededor de 0.43--0.45. Había dos causas: la forma lineal de la edad y las horas, y variables relevantes que el modelo no incluía, como la ocupación, el sector, el estado conyugal y el tamaño de la empresa. Ambas fueron el punto de partida del \nb{15}.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{14}; contrato de comparación en \repo{reports/contrato_analisis_temporal.md}.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Mejorar la especificación: la escalera M0--M5}\label{sec:escalera}
+
+Para mejorar el modelo sin perder control sobre cada cambio, construí una \emph{escalera de especificaciones anidadas}: cada peldaño agrega un grupo de variables o transformaciones al anterior. Fijé las transformaciones y los bloques antes de estimar, y evalué cada peldaño en los cuatro años. El Cuadro~\ref{tab:escalera} resume los peldaños y su ajuste fuera de muestra; las secciones siguientes explican cada uno.
+
+\input{cuadros/cap2_escalera}
+
+\subsection{Cómo comparé las especificaciones}\label{sec:criterios}
+
+Usé dos tipos de criterios:
+
+\begin{itemize}
+  \item \textbf{Dentro de muestra:} el $R^2$, el $R^2$ ajustado, el criterio de información de Akaike (AIC) \parencite{akaike1974} y el bayesiano (BIC) \parencite{schwarz1978}. Con unas 140 mil observaciones, el BIC cobra $\ln n \approx 11.9$ por cada parámetro adicional, así que es mucho más exigente que el AIC, que cobra 2.
+  \item \textbf{Fuera de muestra:} el $R^2$ de \emph{validación cruzada} de cinco pliegues \parencite{stone1974}. Dividí los hogares en cinco grupos. Para cada grupo, estimé el modelo con los otros cuatro y predije el ingreso de las personas del grupo excluido:
+  \begin{equation}\label{eq:r2cv}
+    R^2_{CV} = 1 - \frac{\sum_k \sum_{i \in \mathcal H_k} \big(y_i - \hat y_i^{(-k)}\big)^2}{\sum_k \sum_{i \in \mathcal H_k} \big(y_i - \bar y^{(-k)}\big)^2}.
+  \end{equation}
+  Agrupar por hogar evita que el error de validación sea demasiado optimista: si algunos miembros de un hogar quedan en entrenamiento y otros en validación, el modelo \enquote{conoce} parte de lo que debe predecir. Usé los mismos pliegues para todas las especificaciones de un año, de modo que las diferencias entre modelos son comparaciones pareadas.
+\end{itemize}
+
+La validación cruzada no sustituye a las pruebas de significancia: mide la capacidad de generalizar del modelo.
+
+\subsection{Forma funcional (M1)}\label{sec:forma_funcional}
+
+Exploré la relación de cada variable continua con el ingreso mediante suavizados LOWESS \parencite{cleveland1979} en los cuatro años (Figura~\ref{fig:lowess}).
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Relación del logaritmo del ingreso con la edad, las horas y la escolaridad}
+  \label{fig:lowess}
+  \includegraphics[width=\textwidth]{cap2_lowess}
+  \fuentefigura[Suavizados LOWESS por año. Los niveles son nominales y no se comparan entre años.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+\end{figure}
+
+Los suavizados muestran tres patrones:
+
+\begin{itemize}
+  \item \textbf{Edad:} el ingreso sube rápidamente hasta los 30 a 40 años y baja después de los 50. Es el perfil cóncavo que predice la ecuación de Mincer.
+  \item \textbf{Horas:} el ingreso trimestral crece hasta la jornada completa, de 40 a 48 horas semanales, y se aplana después.
+  \item \textbf{Patrón común:} las formas son las mismas en los cuatro años, aunque los niveles nominales cambian.
+\end{itemize}
+
+Con base en esto adopté tres transformaciones:
+
+\begin{itemize}
+  \item \textbf{Edad:} un polinomio cuadrático centrado en 40 años, $e_i = (\text{edad}_i - 40)/10$ y $e_i^2$. El centrado reduce la colinealidad entre los dos términos.
+  \item \textbf{Horas:} un \textit{spline} lineal, es decir, una recta por tramos, con nudos en 20, 40, 48 y 60 horas. Los nudos tienen sentido institucional:
+  \begin{itemize}
+    \item 20 horas, el tiempo parcial;
+    \item 40 horas, la semana laboral común;
+    \item 48 horas, la jornada máxima semanal diurna del artículo 61 de la Ley Federal del Trabajo;
+    \item 60 horas, las horas extra prolongadas.
+  \end{itemize}
+  \item \textbf{Dos o más trabajos:} un indicador. Junto con la categoría de quienes no tienen trabajo principal, contiene la misma información que el número de trabajos, así que M0 queda anidado en M1.
+\end{itemize}
+
+\textbf{La alternativa de Mincer.} Probé también la experiencia potencial, $X_i = \max(\text{edad}_i - S_i - 6,\ 0)$, con su cuadrado en lugar de la edad. Los años de escolaridad $S_i$ los aproximé a partir del nivel y el grado aprobados. El ajuste fuera de muestra fue prácticamente igual: la diferencia de $R^2_{CV}$ es menor que 0.001 (Cuadro~\ref{tab:escalera}). Conservé la edad porque no depende de esa aproximación.
+
+\subsection{Escolaridad dentro del nivel (M2)}\label{sec:grado_relativo}
+
+Primero intenté agregar los años totales de escolaridad junto con los niveles educativos. El resultado fue absurdo: el GVIF de los años fue de 21 y la licenciatura apareció con una prima negativa en 2024. La razón es que los años totales son casi una función del nivel, de modo que con ambos en el modelo los niveles solo miden desviaciones respecto de una recta.
+
+La solución fue usar los \emph{grados aprobados respecto al grado típico de conclusión del nivel}. Por ejemplo, una persona con dos años aprobados de licenciatura tiene $-2$, porque la licenciatura típica se concluye en el cuarto año. Así:
+
+\begin{itemize}
+  \item los niveles conservan su lectura de prima por concluir el nivel frente a Secundaria concluida;
+  \item el nuevo término mide la asociación de cada grado adicional dentro del nivel.
+\end{itemize}
+
+Con este cambio, el GVIF de la variable bajó a 1.3.
+
+\subsection{Variables antes excluidas, ocupación y sector (M3 y M4)}\label{sec:m3m4}
+
+\textbf{M3: variables antes excluidas.} Este peldaño agrega variables que hasta entonces había dejado fuera, todas homologadas por código entre años:
+
+\begin{itemize}
+  \item parentesco con la jefatura y estado conyugal;
+  \item autoadscripción indígena y alfabetismo;
+  \item tamaño de la empresa;
+  \item estrato socioeconómico del hogar;
+  \item integrantes del hogar, menores de edad y personas de 65 años o más.
+\end{itemize}
+
+\textbf{M4: ocupación y sector.} Este peldaño agrega la división ocupacional (nueve grupos SINCO) y el sector de actividad (once grupos SCIAN) del trabajo principal. Para incluirlas tuve que recuperar sus códigos de la tabla \texttt{trabajos} (sección~\ref{sec:revisiones}).
+
+Varias de estas variables solo existen para quien tiene trabajo principal, así que sus categorías \textit{No aplica} duplican la de subordinación. Esas columnas exactamente redundantes se eliminan con una factorización QR que deja registro de cada eliminación: una en M3 y tres en M4.
+
+\textbf{Un mal control.} La ocupación es en parte \emph{resultado} de la escolaridad: una licenciatura da acceso a ocupaciones profesionales. Al controlar por la ocupación, el modelo absorbe parte de la prima educativa, un caso de lo que \textcite{angrist2009} llaman \textit{mal control}. En 2024, la prima de la licenciatura frente a Secundaria es de 43.4\% en M3 y de 27.4\% en M4; en 2018, de 64.7\% y 38.4\%. Por eso leo la \emph{asociación total de la escolaridad en M3}, y uso M4 y M5 para el resto de los determinantes.
+
+\subsection{Interacciones (M5)}\label{sec:interacciones}
+
+Una interacción permite que la asociación de una variable dependa de otra; por ejemplo, que la brecha de género cambie con la edad. Agregar todas las interacciones posibles multiplicaría los parámetros sin respaldo teórico. Por eso definí siete \emph{bloques}, cada uno con una hipótesis:
+
+\begin{itemize}
+  \item \textbf{Género $\times$ ciclo de vida:} la brecha de género se amplía con la edad, el matrimonio y la crianza \parencite{goldin2014,blau2017}.
+  \item \textbf{Escolaridad $\times$ edad:} los perfiles de ingreso son más empinados con más escolaridad \parencite{heckman2006}.
+  \item \textbf{Región $\times$ tamaño de localidad:} la penalización rural no es igual en el norte que en el sur.
+  \item \textbf{Escolaridad $\times$ territorio:} la prima educativa es mayor en mercados urbanos densos \parencite{glaeser2001}.
+  \item \textbf{Género $\times$ territorio:} la brecha de género varía con la estructura productiva regional.
+  \item \textbf{Ocupación $\times$ tamaño de localidad:} una misma ocupación se paga distinto en el campo y en la ciudad.
+  \item \textbf{Inserción laboral:} la relación entre horas e ingreso y la asociación de la seguridad social difieren entre asalariados e independientes.
+\end{itemize}
+
+\textbf{Una regla declarada antes de ver resultados.} Con 140 mil observaciones, casi cualquier interacción resulta estadísticamente significativa. Por eso fijé de antemano una regla: un bloque entra al modelo final si, \emph{en los cuatro años}, reduce el BIC y aumenta el $R^2$ de validación cruzada. Exigir los cuatro años evita que una selección hecha con un levantamiento se traslade a los demás. Agregué cada bloque por separado a M4 (Cuadro~\ref{tab:bloques}).
+
+\input{cuadros/cap2_bloques}
+
+Cinco bloques cumplieron la regla. Los de escolaridad $\times$ territorio y ocupación $\times$ localidad no la cumplieron, aunque sus pruebas de Wald fueron significativas ($p < 0.001$): empeoran el BIC en los cuatro años y casi no mejoran la predicción. Es un buen ejemplo de que, con una muestra grande, significancia estadística y mejora del modelo son preguntas distintas. El modelo final, \textbf{M5}, es M4 más los cinco bloques seleccionados, con 115 parámetros.
+
+\subsection{Resultado de la escalera}\label{sec:resultado_escalera}
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Escalera de especificaciones dentro y fuera de muestra}
+  \label{fig:escalera}
+  \includegraphics[width=\textwidth]{cap2_escalera}
+  \fuentefigura[$R^2$ ajustado, $R^2$ de validación cruzada y cambio del BIC frente a M0, por año.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+\end{figure}
+
+El Cuadro~\ref{tab:escalera} y la Figura~\ref{fig:escalera} muestran el resultado. El $R^2$ fuera de muestra pasa de 0.426--0.446 en M0 a 0.518--0.545 en M5, y a 0.522--0.549 con la entidad en lugar de la región. Por peldaño, la ganancia fue:
+
+\begin{itemize}
+  \item \textbf{M1, forma funcional:} de 0.042 a 0.047, la mayor de todas;
+  \item \textbf{M2, grados dentro del nivel:} de 0.002 a 0.003;
+  \item \textbf{M3, variables antes excluidas:} de 0.016 a 0.018;
+  \item \textbf{M4, ocupación y sector:} de 0.020 a 0.024;
+  \item \textbf{M5, interacciones:} de 0.008 a 0.010.
+\end{itemize}
+
+\textbf{No hay sobreajuste.} En todos los modelos y años, el $R^2$ ajustado y el $R^2$ de validación cruzada difieren en menos de 0.001, y la desviación estándar del $R^2$ entre pliegues es de 0.002 a 0.007.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{15}, secciones 4 a 7.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Verificación de supuestos y arreglos}\label{sec:supuestos}
+
+No todos los supuestos del modelo lineal tienen la misma consecuencia:
+
+\begin{itemize}
+  \item \textbf{Forma funcional:} si falla, los coeficientes están sesgados y el ajuste es menor del alcanzable.
+  \item \textbf{Homocedasticidad y normalidad:} si fallan, solo se afecta la \emph{inferencia}, no los coeficientes ni el $R^2$. Con una muestra tan grande, la normalidad de los errores es poco relevante para la inferencia, por el teorema central del límite.
+\end{itemize}
+
+Por eso los arreglos que mejoran el ajuste son los de forma funcional y variables omitidas (sección~\ref{sec:escalera}). Los demás mejoran la precisión y la validez de los errores estándar. El Cuadro~\ref{tab:supuestos} resume cada supuesto, la prueba con que lo verifiqué, el resultado y el arreglo que adopté.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Supuestos de la regresión: prueba, resultado y arreglo}
+    \label{tab:supuestos}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{2.6cm} L L@{}}
+      \toprule
+      Supuesto & Prueba & Resultado & Arreglo \\
+      \midrule
+      Forma funcional correcta & RESET \parencite{ramsey1969}; residuos parciales & Rechaza en todos los modelos; el estadístico baja de 2,835--4,009 en M0 a 962--1,319 en M5 & Edad cuadrática, \textit{spline} de horas e interacciones \\
+      \addlinespace
+      Escala adecuada de la variable dependiente & Perfil de Box--Cox \parencite{box1964} & $\hat\lambda$ de 0.22 a 0.25; el logaritmo captura de 88\% a 94\% de la ganancia de transformar & Logaritmo como escala principal; $\lambda = 0.25$ como sensibilidad \\
+      \addlinespace
+      Exogeneidad & No se puede contrastar con estos datos & --- & Lectura como asociaciones condicionadas \\
+      \addlinespace
+      Sin colinealidad exacta ni severa & Rango de la matriz; GVIF \parencite{foxmonette1992} & GVIF ajustado menor que 1.43, salvo subordinación (3.40) y contrato (2.95) & Eliminación registrada de columnas redundantes; edad centrada; grados relativos; contraste conjunto de inserción laboral \\
+      \addlinespace
+      Varianza constante & Breusch--Pagan robusto \parencite{breusch1979,koenker1981} & Rechaza en todos los años, sobre todo entre asalariados e independientes & Errores agrupados por hogar; FGLS; ecuaciones separadas; Duan por grupo \\
+      \addlinespace
+      Errores independientes entre personas & Estructura de la muestra & Las personas de un hogar comparten choques & Errores agrupados y validación cruzada por hogar \\
+      \addlinespace
+      Errores normales & Jarque--Bera \parencite{jarque1980}; gráfica Q-Q & Rechaza; asimetría de $-0.80$ a $-0.91$ y curtosis de 6.4 a 7.7 en M5 & Inferencia asintótica; estimadores de Huber y cuantílico \\
+      \addlinespace
+      Sin observaciones que dominen el ajuste & Distancia de Cook \parencite{cook1977}; apalancamiento & Un registro implausible en 2024 (sección~\ref{sec:plausibilidad}) & Regla de plausibilidad; sin recorte de colas \\
+      \addlinespace
+      Media correcta al volver a pesos & Calibración fuera de muestra & La predicción ingenua subestima la media en 18\% a 22\% & Corrección de Duan por grupo \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro{elaboración propia; notebooks~\nbnum{13} y \nbnum{15}.}
+  \end{threeparttable}
+\end{table}
+
+\subsection{Forma funcional}\label{sec:supuesto_forma}
+
+La prueba RESET agrega al modelo potencias de los valores ajustados y contrasta si mejoran el ajuste. Su estadístico bajó a menos de la mitad entre M0 y M5, lo que confirma que la nueva forma funcional captura estructura que antes se omitía. Sigue rechazando, lo cual es esperable con 140 mil observaciones: cualquier desviación, por pequeña que sea, resulta significativa. Las gráficas de residuos parciales del \nb{15} muestran que la curva cuadrática de la edad y el \textit{spline} de horas siguen de cerca a los datos.
+
+\subsection{¿Es adecuada la escala logarítmica?}\label{sec:escala_log}
+
+La familia de transformaciones de \textcite{box1964} permite preguntar a los datos qué escala necesitan:
+\begin{equation}\label{eq:boxcox}
+  y^{(\lambda)} = \frac{y^\lambda - 1}{\lambda}\quad (\lambda \neq 0), \qquad y^{(0)} = \ln y.
+\end{equation}
+Con $\lambda = 1$ el ingreso queda en pesos, con $\lambda = 0.5$ en raíz cuadrada y con $\lambda = 0$ en logaritmo. Estimé el valor de $\lambda$ que maximiza la verosimilitud del modelo M4 y comparé la verosimilitud de las tres escalas de referencia (Cuadro~\ref{tab:boxcox} y Figura~\ref{fig:boxcox}).
+
+\input{cuadros/cap2_box_cox}
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Perfil de log-verosimilitud de Box--Cox condicional a M4}
+  \label{fig:boxcox}
+  \includegraphics[width=\textwidth]{cap2_box_cox}
+  \fuentefigura[A la izquierda, el perfil completo con el logaritmo, la raíz cuadrada y el nivel marcados; a la derecha, el detalle alrededor del máximo.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+\end{figure}
+
+El resultado \emph{no} demuestra que el logaritmo sea la transformación óptima. Con esta muestra, la verosimilitud rechaza cualquier valor exacto de $\lambda$: el intervalo de 95\% es más angosto que el paso de 0.01 de la rejilla. Lo que sí muestra, y sostiene mi elección, es lo siguiente:
+
+\begin{enumerate}
+  \item \textbf{El ingreso en pesos no es una escala defendible.} Es la escala más lejana al óptimo, y la asimetría de sus residuos va de 48 a 121.
+  \item \textbf{Los datos piden una transformación fuertemente compresiva.} $\hat\lambda$ está entre 0.22 y 0.25, mucho más cerca del logaritmo que del nivel.
+  \item \textbf{El logaritmo recupera casi toda la ganancia de transformar:} entre 88.5\% y 93.6\% de la mejora en verosimilitud que hay entre el nivel y el óptimo.
+  \item \textbf{Es la escala interpretable con residuos menos asimétricos.} En logaritmo la asimetría es moderada (de $-0.80$ a $-0.91$); en raíz cuadrada sigue siendo claramente positiva (de 3.7 a 6.0).
+  \item \textbf{Es la única con lectura porcentual y comparable entre años.} Con una $\hat\lambda$ distinta para cada año, los coeficientes de cada levantamiento estarían en escalas diferentes.
+\end{enumerate}
+
+El costo del logaritmo es que separa mucho los ingresos muy bajos del resto, lo que deja una asimetría negativa en los residuos. Lo atendí con estimadores que no dependen de la normalidad, Huber y la regresión cuantílica (sección~\ref{sec:alternativos}). Además, en el capítulo~3 reviso si los resultados cambian al usar $\lambda = 0.25$.
+
+\subsection{Varianza no constante}\label{sec:heterocedasticidad}
+
+La varianza de los residuos difiere mucho entre grupos. La prueba de Breusch--Pagan en su versión robusta de \textcite{koenker1981} rechaza la homocedasticidad tanto entre estratos territoriales como entre asalariados e independientes. La diferencia más grande es la segunda (Figura~\ref{fig:densidad}): la desviación estándar residual de los independientes, de 1.17 a 1.27, casi duplica la de los asalariados, de 0.60 a 0.70. Tiene sentido: el ingreso de un asalariado es un salario pactado, mientras que el de un independiente mezcla el pago al trabajo, al capital del negocio y al riesgo.
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Distribución del logaritmo del ingreso por condición de subordinación}
+  \label{fig:densidad}
+  \includegraphics[width=\textwidth]{cap2_densidad_subordinacion}
+  \fuentefigura[Densidad de $\ln(1+\text{ingreso})$ en el trabajo principal, por año.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+\end{figure}
+
+La heterocedasticidad no sesga los coeficientes de MCO, pero sí invalida los errores estándar convencionales. Probé tres arreglos:
+
+\begin{itemize}
+  \item \textbf{Errores agrupados por hogar.} Son robustos a la heterocedasticidad y a la correlación dentro del hogar. Los adopté para toda la inferencia.
+  \item \textbf{Mínimos cuadrados generalizados factibles (FGLS).} Pondera cada observación por la inversa de la varianza residual de su grupo; usé 48 grupos, formados por región, tamaño de localidad y subordinación. Redujo los errores estándar de la mayoría de los coeficientes entre 10\% y 21\%, pero no los de subordinación, contrato y seguridad social. Como predice la teoría, no mejoró el ajuste: el $R^2$ de validación cruzada bajó entre 0.003 y 0.005. Lo conservé como evidencia de precisión, no como estimador principal.
+  \item \textbf{Ecuaciones separadas} para asalariados e independientes (sección~\ref{sec:alternativos}).
+\end{itemize}
+
+\subsection{Colinealidad}\label{sec:colinealidad}
+
+El factor de inflación de varianza generalizado (GVIF) de \textcite{foxmonette1992} mide cuánto se infla la varianza de un grupo de coeficientes por su correlación con el resto de los regresores. Su versión ajustada, $\text{GVIF}^{1/(2\,gl)}$, permite comparar bloques de distinto tamaño. En M4, todos los bloques tienen un GVIF ajustado menor que 1.43, salvo subordinación (3.40) y contrato (2.95). Como en el \nb{13}, su origen es el solapamiento de las categorías \textit{No aplica}, no un problema de los datos. Por eso, al interpretar, no leo estas variables por separado, sino con un contraste conjunto de \emph{inserción laboral} (sección~\ref{sec:modelofinal}).
+
+\subsection{Normalidad e influencia}\label{sec:normalidad}
+
+La prueba de Jarque--Bera rechaza la normalidad de los residuos en todos los modelos. La asimetría es negativa, de $-0.80$ a $-0.91$ en M5, por la cola de ingresos muy bajos, y la curtosis va de 6.4 a 7.7. Con 140 mil observaciones, esto no afecta la validez asintótica de la inferencia, pero sí indica que la media condicional no describe bien las colas. Por eso complementé MCO con la regresión cuantílica.
+
+En cuanto a la influencia, el único caso que dominaba el ajuste era el registro implausible de 2024, que traté con la regla de plausibilidad de la sección~\ref{sec:plausibilidad}. Ninguna otra observación tiene una influencia desproporcionada en la escala logarítmica.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{15}, secciones 8 y 9; diagnósticos de 2024 en el \nb{13}.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Estimadores alternativos y extensiones}\label{sec:alternativos}
+
+Además de MCO, estimé variantes del modelo para saber qué tanto dependen las conclusiones del estimador y de la especificación. El Cuadro~\ref{tab:variantes} compara su ajuste fuera de muestra.
+
+\input{cuadros/cap2_variantes}
+
+\textbf{Estimador de Huber.} Un M-estimador \parencite{huber1964} reemplaza el cuadrado de los residuos por una función que crece más despacio en las colas, de modo que limita la influencia de los residuos grandes. Usé la constante convencional $c = 1.345$, que conserva 95\% de eficiencia si los errores son normales. Sobre M4:
+
+\begin{itemize}
+  \item reduce el peso de alrededor de 24\% de las observaciones;
+  \item sus coeficientes son cercanos a los de MCO, salvo la brecha de género, que es menor ($-20.6\%$ frente a $-25.1\%$ en 2024);
+  \item no mejora el ajuste fuera de muestra (0.522 frente a 0.528 en 2024).
+\end{itemize}
+
+Lo uso para verificar qué resultados resisten a los valores extremos.
+
+\textbf{Regresión cuantílica.} Modela los cuantiles condicionales del ingreso en lugar de la media \parencite{koenker1978}. Estimé los cuantiles 0.1, 0.5 y 0.9 en los cuatro años, y además 0.25 y 0.75 en 2024. Tiene tres propiedades útiles:
+
+\begin{itemize}
+  \item \textbf{Robustez:} depende del signo de los residuos, no de su magnitud.
+  \item \textbf{Equivarianza:} su predicción en pesos es exacta, sin corrección de Duan.
+  \item \textbf{Lectura distributiva:} si una variable tiene un coeficiente mayor en el cuantil 0.9 que en el 0.1, se asocia con más dispersión del ingreso.
+\end{itemize}
+
+Su pseudo-$R^1$ \parencite{koenker1999} va de 0.27 a 0.45. Sus errores estándar usan el ancho de banda de \textcite{hall1988}.
+
+\textbf{Ecuaciones separadas para asalariados e independientes.} Estimar el modelo por separado equivale a permitir que todos los coeficientes difieran entre ambos grupos. Mejora el ajuste fuera de muestra en los dos grupos y en los cuatro años (Cuadro~\ref{tab:variantes}). Las pruebas de Wald rechazan en los cuatro años la igualdad de los coeficientes de horas, seguridad social, edad y sexo entre grupos, y la de escolaridad en tres de cuatro. Estas pruebas son aproximadas, porque un hogar puede tener un miembro asalariado y otro independiente.
+
+\textbf{Ecuaciones separadas por tamaño de localidad.} Apenas mejoran a M5, entre 0.001 y 0.003 de $R^2_{CV}$. Una prueba de Wald del tipo de \textcite{chow1960} rechaza la igualdad entre localidades de:
+
+\begin{itemize}
+  \item el coeficiente de seguridad social, en los cuatro años;
+  \item los de escolaridad y horas, en tres de cuatro años;
+  \item el de sexo, solo en 2020.
+\end{itemize}
+
+El perfil de edad no difiere en ningún año. Por eso basta con las interacciones territoriales de M5.
+
+\textbf{Entidad federativa y contracción bayesiana empírica.} Sustituir la región por la entidad mejora el ajuste entre 0.004 y 0.007. Las entidades con poca muestra podrían tener efectos ruidosos, así que estimé una contracción bayesiana empírica \parencite{efron1975}, con la varianza entre entidades estimada por el método de \textcite{dersimonian1986}. Cada efecto se acerca a la media en proporción a su imprecisión. La contracción promedio fue de 1.3\% a 2.2\%, con un máximo de 3.4\%: los efectos estatales son precisos y no reflejan ruido muestral. Antes había intentado un modelo mixto con intercepto aleatorio por entidad, pero su estimación no convergió de manera confiable con 140 mil observaciones.
+
+\textbf{Retransformación a pesos.} El modelo predice el logaritmo del ingreso. Volver a pesos con $e^{x'\hat\beta} - 1$ subestima la media, porque el promedio de una exponencial es mayor que la exponencial del promedio (desigualdad de Jensen). \textcite{duan1983} propone multiplicar la predicción por el promedio de los residuos exponenciados, $\hat s = \frac1n\sum_i e^{\hat u_i}$. Como la varianza difiere entre grupos, un solo factor no basta \parencite{manning1998}, así que estimé uno por combinación de subordinación y tamaño de localidad. El Cuadro~\ref{tab:duan} muestra el resultado fuera de muestra:
+
+\begin{itemize}
+  \item la predicción ingenua subestima la media en 18\% a 22\%;
+  \item un factor global la sobreestima en 14\% a 17\%;
+  \item el factor por grupo deja la media calibrada con un error de 4\% a 5\%.
+\end{itemize}
+
+\input{cuadros/cap2_duan}
+
+El $R^2$ en pesos es bajo por construcción, porque la cola derecha domina la suma de cuadrados. La corrección de Duan solo hace falta para expresar predicciones en pesos promedio. Los efectos que presento en el capítulo~3 son diferencias porcentuales y no la necesitan.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{15}, secciones 8 y 10 a 13.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{El modelo final y cómo lo leo}\label{sec:modelofinal}
+
+El modelo final, M5, es:
+\begin{equation}\label{eq:modelofinal}
+  \ln(1+y_i) = \beta_0 + f(\text{edad}_i) + g(\text{horas}_i) + \text{esc}_i'\gamma + \text{trab}_i'\delta + \text{hog}_i'\eta + \text{terr}_i'\theta + \text{inter}_i'\phi + u_i,
+\end{equation}
+donde:
+
+\begin{itemize}
+  \item $f$ es el polinomio cuadrático de la edad centrada en 40 años;
+  \item $g$ es el \textit{spline} de horas con nudos en 20, 40, 48 y 60;
+  \item $\text{esc}_i$ contiene el nivel educativo homologado y los grados respecto a la conclusión del nivel;
+  \item $\text{trab}_i$ contiene la subordinación, el contrato, la seguridad social, el tamaño de la empresa, el indicador de dos o más trabajos, la ocupación y el sector;
+  \item $\text{hog}_i$ contiene el parentesco, el estado conyugal, la lengua indígena, la autoadscripción, el alfabetismo, el estrato socioeconómico y la composición del hogar;
+  \item $\text{terr}_i$ contiene la región y el tamaño de localidad;
+  \item $\text{inter}_i$ contiene los cinco bloques de interacciones de la sección~\ref{sec:interacciones}.
+\end{itemize}
+
+Lo estimo por separado en cada año, con errores agrupados por hogar. Lo acompañan dos modelos:
+
+\begin{itemize}
+  \item \textbf{M3}, sin ocupación ni sector, para la asociación total de la escolaridad;
+  \item \textbf{M5 con entidad}, para los efectos estatales.
+\end{itemize}
+
+\textbf{Por qué no basta con leer los coeficientes.} Con interacciones, el coeficiente de una variable describe solo a las personas de las categorías de referencia. Por ejemplo, en M5 el coeficiente de \textit{Mujer} es la brecha para una persona de 40 años, soltera, sin menores en el hogar, de la región Centro y de una localidad de 100 mil habitantes o más. Para describir a toda la población uso el \emph{efecto promedio contrafactual}:
+\begin{equation}\label{eq:ep}
+  \text{EP}(c) = \frac1n\sum_{i=1}^n \big[x_i(c) - x_i(r)\big]'\hat\beta.
+\end{equation}
+Para cada persona $i$ comparo su predicción con la característica evaluada, $c$, y con la de referencia, $r$, manteniendo todo lo demás como se observó, y promedio la diferencia. Como el efecto es una combinación lineal de los coeficientes, su varianza se calcula de forma exacta con la matriz de covarianza agrupada por hogar. Lo reporto como $100[\exp(\text{EP}) - 1]$, la diferencia porcentual en la media geométrica de $1+$ingreso. Por ser una diferencia en la media geométrica, no requiere la corrección de Duan.
+
+\textbf{Un contraste corregido al interpretar.} Al calcular el efecto de ser asalariado cambiando solo la subordinación, el modelo producía combinaciones imposibles, como un independiente con contrato. Lo redefiní como un contraste conjunto de \emph{inserción laboral}, que compara tres situaciones:
+
+\begin{itemize}
+  \item trabajo independiente, la referencia;
+  \item trabajo subordinado sin contrato;
+  \item trabajo subordinado con contrato.
+\end{itemize}
+
+\textbf{Cambios entre 2018 y 2024.} Las muestras de cada año son independientes, así que contrasto el cambio de un efecto con
+\begin{equation}\label{eq:zcambio}
+  z = \frac{\widehat{\text{EP}}_{2024} - \widehat{\text{EP}}_{2018}}{\sqrt{\widehat{\text{se}}^2_{2024} + \widehat{\text{se}}^2_{2018}}},
+\end{equation}
+y su estabilidad en los cuatro años con una prueba $\chi^2$ con tres grados de libertad. Como pruebo muchos contrastes a la vez, ajusté los valores $p$ con el método de \textcite{holm1979}, que controla la probabilidad de cometer al menos un error en cada familia de contrastes.
+
+\begin{implementacion}
+  \textbf{Implementación:} estimación y lectura del modelo final en el \nb{16}, secciones 2 a 8.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Esfuerzo de cómputo}\label{sec:computo}
+
+Los notebooks se ejecutaron en una computadora con las siguientes características:
+
+\begin{itemize}
+  \item \textbf{Procesador:} AMD Ryzen Threadripper 1950X, con 16 núcleos y 32 hilos.
+  \item \textbf{Memoria:} 32 GB de RAM.
+  \item \textbf{Sistema operativo:} Windows 10.
+  \item \textbf{Software:} Python 3.11.3, con pandas 3.0.6, NumPy 2.4.6, statsmodels 0.15.0, SciPy 1.17.1 y scikit-learn 1.9.1.
+\end{itemize}
+
+El Cuadro~\ref{tab:computo} muestra el tiempo de la última ejecución completa de cada notebook. Lo tomé de los registros de ejecución que el propio notebook guarda en cada celda.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Tiempo de ejecución de los notebooks de modelado}
+    \label{tab:computo}
+    \begin{tabularx}{\textwidth}{@{}c >{\raggedright\arraybackslash}p{3.7cm} r L@{}}
+      \toprule
+      Notebook & Qué hace & Tiempo & Parte más costosa \\
+      \midrule
+      \nbnum{05} & Construye las bases de personas y de hogares & 4.0 min & Base de personas (2.5 min) \\
+      \nbnum{12} & Prepara la base de un año & 1.1 min por año & --- \\
+      \nbnum{13} & Diagnóstico de 2024 & Sin registro & --- \\
+      \nbnum{14} & Comparación temporal & 11.7 min & Efectos en pesos con 500 simulaciones (9.2 min) \\
+      \nbnum{15} & Especificación y validación & 30.0 min & Huber (9.8 min), regresión cuantílica (6.8 min) e interacciones (4.1 min) \\
+      \nbnum{16} & Interpretación y robustez & 84.2 min & Huber y cuantílica sobre M5 (29.9 min), perfiles de edad (14.2 min) y Box--Cox (9.4 min) \\
+      \midrule
+      \textbf{Total} & & \textbf{2.2 h} & \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[El total suma el \nb{12} una vez por año.]{elaboración propia con los registros de ejecución de cada notebook.}
+  \end{threeparttable}
+\end{table}
+
+Tres tipos de cálculo concentran la mayor parte del tiempo:
+
+\begin{itemize}
+  \item \textbf{Estimadores iterativos:} Huber se resuelve por mínimos cuadrados reponderados y la regresión cuantílica por programación lineal. Ambos repiten operaciones sobre matrices de unas 140 mil filas por 115 columnas, para cada año y cada cuantil.
+  \item \textbf{Escenarios contrafactuales:} los efectos promedio, y sobre todo los perfiles de edad, requieren construir una matriz completa por cada escenario evaluado.
+  \item \textbf{Simulaciones:} los intervalos de los efectos en pesos del \nb{14} se obtienen simulando 500 veces los coeficientes.
+\end{itemize}
+
+La validación cruzada, en cambio, es rápida: el \nb{15} evita recalcular la matriz completa en cada pliegue. Al cierre del trabajo volveré a ejecutar la cadena completa, del \nb{05} al 16, como prueba de reproducibilidad, y actualizaré este cuadro.
+
+% ---------------------------------------------------------------------------
+\section{Síntesis del capítulo}\label{sec:sintesis2}
+
+El modelo final resultó de tres etapas, cada una construida sobre lo que mostró la anterior:
+
+\begin{itemize}
+  \item \textbf{El diagnóstico de 2024} estableció la escala logarítmica, los errores agrupados por hogar y la necesidad de revisar la forma funcional.
+  \item \textbf{El modelo común} mostró que los coeficientes cambian entre años, así que el modelo se estima por año.
+  \item \textbf{La escalera de especificaciones} subió el ajuste fuera de muestra de 0.43--0.45 a 0.52--0.55 sin sobreajustar. La mayor mejora vino de la forma funcional.
+\end{itemize}
+
+Las decisiones que condicionan la lectura de los resultados son cinco:
+
+\begin{itemize}
+  \item la escolaridad se lee en M3 y el resto de los determinantes en M5;
+  \item las interacciones entraron por una regla fijada antes de ver los resultados y cumplida en los cuatro años;
+  \item la inferencia usa errores agrupados por hogar;
+  \item el modelo se interpreta con efectos promedio contrafactuales;
+  \item los cambios entre años se contrastan con corrección por comparaciones múltiples.
+\end{itemize}
+
+Los supuestos que fallan, la varianza constante y la normalidad, afectan la precisión y no los coeficientes. Los atendí con errores robustos y con estimadores alternativos que en el capítulo~3 sirven como pruebas de robustez.

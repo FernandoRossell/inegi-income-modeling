@@ -1,0 +1,542 @@
+% ===========================================================================
+% Capítulo 1. Base de datos
+% Fuente del texto: tesis/borrador/01_base_de_datos.md
+% ===========================================================================
+\chapter{Base de datos}\label{cap:datos}
+
+En este capítulo describo los datos que utilicé, cómo los transformé en bases aptas para el modelado y qué problemas encontré en el camino. Lo organicé siguiendo el orden en que trabajé:
+
+\begin{enumerate}
+  \item la fuente y por qué la elegí;
+  \item la estructura de los microdatos;
+  \item las revisiones sucesivas con las que construí las bases;
+  \item los retos que enfrenté y cómo los resolví;
+  \item el universo de análisis;
+  \item la limpieza y el tratamiento de valores extremos;
+  \item lo que mostró la exploración descriptiva.
+\end{enumerate}
+
+Todo el código está en los notebooks del repositorio; aquí solo los refiero.\footnote{Repositorio: \href{\repourl/tree/\repotag}{\nolinkurl{github.com/FernandoRossell/inegi-income-modeling}}, versión \texttt{\repotag}. Cada recuadro \enquote{Implementación} enlaza a los notebooks correspondientes.}
+
+% ---------------------------------------------------------------------------
+\section{La fuente y por qué la elegí}\label{sec:fuente}
+
+Utilicé la \emph{Encuesta Nacional de Ingresos y Gastos de los Hogares} (ENIGH) del Instituto Nacional de Estadística y Geografía, en sus levantamientos de 2018, 2020, 2022 y 2024 \parencite{inegi_enigh2018,inegi_enigh2020,inegi_enigh2022,inegi_enigh2024}. Según su documentación, el diseño muestral de la encuesta tiene cuatro características \parencite{inegi_diseno2024}:
+
+\begin{itemize}
+  \item es probabilístico;
+  \item es estratificado;
+  \item es multietápico;
+  \item es por conglomerados.
+\end{itemize}
+
+La unidad última de selección es la vivienda y la unidad de observación es el hogar. Sus estimaciones están diseñadas para los niveles nacional y estatal, con cortes urbano y rural.
+
+\textbf{Por qué la ENIGH.} Elegí esta encuesta por tres razones:
+
+\begin{itemize}
+  \item \textbf{Ingreso detallado:} registra el ingreso de cada persona por fuente y concepto, lo que me permitió aislar el ingreso laboral.
+  \item \textbf{Información de contexto:} en la misma encuesta están las características laborales del trabajo principal y el contexto del hogar y de la vivienda.
+  \item \textbf{Comparabilidad:} los cuatro levantamientos pertenecen a la misma serie, así que es posible compararlos con cuidado.
+\end{itemize}
+
+\textbf{Por qué cuatro levantamientos.} Quería saber si los factores asociados al ingreso laboral eran los mismos a lo largo de un periodo de cambios fuertes:
+
+\begin{itemize}
+  \item \textbf{2018:} es el último levantamiento antes de la pandemia y de los aumentos al salario mínimo que comenzaron en 2019.
+  \item \textbf{2020:} se levantó durante la pandemia.
+  \item \textbf{2022:} refleja la recuperación.
+  \item \textbf{2024:} es el levantamiento más reciente.
+\end{itemize}
+
+Con los cuatro cortes podía comparar la magnitud de cada determinante antes, durante y después de ese periodo. Lo que buscaba encontrar era:
+
+\begin{itemize}
+  \item si la prima educativa, la brecha de género, la ventaja del empleo formal y las diferencias territoriales se mantenían, se ampliaban o se cerraban;
+  \item si esos cambios eran distintos entre el norte y el sur del país y entre el campo y la ciudad.
+\end{itemize}
+
+Cada levantamiento es un \emph{corte transversal} independiente: la ENIGH no da seguimiento a las mismas personas ni a los mismos hogares entre años. Por eso todas mis comparaciones temporales son entre poblaciones, no entre individuos. Tampoco trasladé automáticamente de un año a otro las decisiones exploratorias que tomé con un solo año.
+
+% ---------------------------------------------------------------------------
+\section{Estructura de los microdatos}\label{sec:estructura}
+
+Cada levantamiento se publica como un conjunto de tablas en formato CSV: 12 en 2018 y 17 en 2024. Los archivos crudos de los cuatro años ocupan alrededor de 2 GB. Para esta investigación trabajé con las seis tablas que concentran la información de ingresos, personas, trabajos, hogares y viviendas (Cuadro~\ref{tab:registros}).
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Registros por tabla y levantamiento]{Registros por tabla y levantamiento, y variables presentes y equivalentes en los cuatro años}
+    \label{tab:registros}
+    \begin{tabular}{@{}l rrrr r@{}}
+      \toprule
+       & \multicolumn{4}{c}{Registros} & Variables \\
+      \cmidrule(lr){2-5}
+      Tabla & 2018 & 2020 & 2022 & 2024 & comparables \\
+      \midrule
+      \texttt{viviendas}        & 73,405  & 87,754  & 88,823  & 90,324  & 60  \\
+      \texttt{hogares}          & 74,647  & 89,006  & 90,102  & 91,414  & 124 \\
+      \texttt{concentradohogar} & 74,647  & 89,006  & 90,102  & 91,414  & 124 \\
+      \texttt{poblacion}        & 269,206 & 315,743 & 309,684 & 308,598 & 163 \\
+      \texttt{trabajos}         & 139,933 & 164,876 & 165,006 & 164,325 & 56  \\
+      \texttt{ingresos}         & 348,487 & 394,912 & 397,182 & 391,563 & 17  \\
+      \bottomrule
+    \end{tabular}
+    \fuentecuadro[Las variables comparables son las presentes y equivalentes en los cuatro años.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{01}.}
+  \end{threeparttable}
+\end{table}
+
+Las tablas están en \emph{niveles de observación distintos} y se relacionan por llaves (Cuadro~\ref{tab:relaciones}). Comprobé que ninguna llave tuviera duplicados y que toda unidad \enquote{hija} tuviera a su unidad \enquote{padre} en los cuatro años. Los máximos observados fueron:
+
+\begin{itemize}
+  \item 25 personas en un hogar;
+  \item 2 trabajos por persona;
+  \item 14 registros de ingreso por persona.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Niveles de observación y relaciones entre tablas}
+    \label{tab:relaciones}
+    \begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}p{3.1cm} L@{}}
+      \toprule
+      Tabla & Unidad & Llave & Relación \\
+      \midrule
+      \texttt{viviendas}        & Vivienda & \texttt{folioviv} & Una vivienda, uno o más hogares \\
+      \texttt{hogares}          & Hogar & \texttt{folioviv} + \texttt{foliohog} & Un hogar, una o más personas \\
+      \texttt{concentradohogar} & Hogar (agregados oficiales) & \texttt{folioviv} + \texttt{foliohog} & Uno a uno con \texttt{hogares} \\
+      \texttt{poblacion}        & Persona & \texttt{folioviv} + \texttt{foliohog} + \texttt{numren} & Una persona, cero o más trabajos e ingresos \\
+      \texttt{trabajos}         & Trabajo de una persona & + \texttt{id\_trabajo} & Hasta dos por persona \\
+      \texttt{ingresos}         & Persona y concepto de ingreso & + \texttt{clave} & Hasta catorce por persona \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[En \texttt{trabajos} e \texttt{ingresos} la llave agrega un campo a la llave de \texttt{poblacion}.]{elaboración propia con base en la documentación de la ENIGH \parencite{inegi_descripcion_bd}; \nb{04}.}
+  \end{threeparttable}
+\end{table}
+
+Esta estructura implica el primer riesgo del proyecto. Como una persona puede tener varios trabajos y varios registros de ingreso, unir directamente \texttt{poblacion} con \texttt{trabajos} e \texttt{ingresos} \emph{multiplica} a las personas y sus montos. La sección~\ref{sec:retos} explica cómo lo evité.
+
+\begin{implementacion}
+  \textbf{Implementación:} notebooks~\nbnum{01} (revisión 1) y \nbnum{04} (relaciones entre bases).
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Cómo construí las bases: revisiones sucesivas}\label{sec:revisiones}
+
+No construí las bases de una sola vez. Avancé por \emph{revisiones}: en cada una validaba lo hecho, documentaba lo que encontraba y corregía antes de continuar. El Cuadro~\ref{tab:etapas} resume el recorrido; los párrafos siguientes explican qué aprendí en cada etapa.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Etapas de construcción de los datos}
+    \label{tab:etapas}
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.0cm} c L L@{}}
+      \toprule
+      Etapa & Notebooks & Qué hice & Qué obtuve \\
+      \midrule
+      Revisión 1: inventario & \nbnum{01} & Apilé las tablas de los cuatro años y comparé sus columnas & 544 variables comparables de 667 \\
+      \addlinespace
+      Revisión 2: limpieza y geografía & \nbnum{02} & Corregí tipos de datos y uní el catálogo geográfico & Entidad y municipio para el 100\% de los hogares \\
+      \addlinespace
+      Revisión 3: decodificación & \nbnum{03} & Extraje catálogos código--etiqueta de la documentación oficial & 263 variables decodificadas \\
+      \addlinespace
+      Revisión 4: relaciones y bases & \nbnum{04}--\nbnum{05} & Validé llaves y cardinalidades; agregué trabajos e ingresos a nivel persona & Base de personas (1,203,231) y base de hogares (345,169) \\
+      \addlinespace
+      Exploración & \nbnum{06}--\nbnum{09} & Tablero exploratorio, análisis regional, calidad de datos y desigualdad & Brechas descriptivas e índice de Gini \\
+      \addlinespace
+      Intentos descartados & \nbnum{10}--\nbnum{11} & Deflactor común y diseño muestral formal & Excluidos del alcance principal \\
+      \addlinespace
+      Base de determinantes & \nbnum{12} & Definí el universo de análisis de cada año & Cuatro bases de 120 mil a 142 mil personas \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro{elaboración propia; notebooks~\nbnum{01} a \nbnum{12} y bitácoras \revision{1} a \revision{4}.}
+  \end{threeparttable}
+\end{table}
+
+\textbf{Revisión 1: qué se puede comparar.} Al apilar los cuatro años encontré cambios de nombre en 2024, por ejemplo \texttt{aten\_hosp}, que pasó a llamarse \texttt{hospital}. Los homologué solo cuando confirmé que medían lo mismo. De 667 combinaciones de tabla y variable conservé 544 presentes y equivalentes en los cuatro años. Las 123 restantes las dejé fuera del conjunto longitudinal, por ejemplo:
+
+\begin{itemize}
+  \item las de discapacidad, que cambiaron de estructura después de 2018;
+  \item las que solo aparecen en 2024.
+\end{itemize}
+
+En esta revisión mi variable de interés todavía era el ingreso laboral del \emph{hogar}. Más adelante entendí que la pregunta de investigación es sobre personas, y cambié la unidad de análisis a la persona.
+
+\textbf{Revisión 2: tipos de datos y geografía.}
+
+\begin{itemize}
+  \item \textbf{Tipos de datos:} 208 variables de código traían artefactos de lectura, como \texttt{1.0} en lugar de \texttt{1}, en casi 12 millones de celdas. Los corregí respetando el ancho documentado de cada código.
+  \item \textbf{Catálogo geográfico:} uní el catálogo de áreas geoestadísticas del INEGI \parencite{inegi_ageeml} mediante la clave de entidad y municipio, con coincidencia del 100\% en los cuatro años.
+  \item \textbf{Límite municipal:} la mediana de hogares por municipio en la muestra es de solo 34 a 40, así que el municipio no sirve como nivel de inferencia. Por eso el análisis territorial usa la región, la entidad y el tamaño de localidad.
+\end{itemize}
+
+\textbf{Revisión 3: decodificación.} Las tablas traen códigos, no etiquetas. A partir de las fichas de variables de la documentación oficial de cada año extraje 4,406 pares código--etiqueta para 431 variables. Decodifiqué 263 variables sin códigos sin catalogar. Las variables con códigos fuera de catálogo, como los años de compra de bienes del hogar, quedaron para revisión manual y no las usé.
+
+\textbf{Revisión 4: relaciones y bases analíticas.}
+
+\begin{itemize}
+  \item \textbf{Agregación antes de unir:} resumí \texttt{trabajos} e \texttt{ingresos} a una fila por persona y solo entonces uní todo a la tabla de personas, verificando en cada unión que no cambiara el número de filas.
+  \item \textbf{Trabajo principal:} tomé el de menor \texttt{id\_trabajo}. A nivel persona conservé el número de trabajos y las horas.
+  \item \textbf{Bases resultantes:} una base de personas (1,203,231 filas, una por persona y año) y una de hogares (345,169 filas).
+  \item \textbf{Coincidencia con el INEGI:} comparé mis reconstrucciones contra las variables oficiales. El número de integrantes coincidió exactamente en el 99.87\% de los hogares y la edad del jefe en el 100\%. Cuando existe una variable oficial, la conservo como referencia principal.
+\end{itemize}
+
+\textbf{Exploración (notebooks 06 a 09) e intentos descartados (10 y 11).} Con las bases listas hice un tablero exploratorio, un análisis regional, un diagnóstico de calidad y un análisis de desigualdad (sección~\ref{sec:exploracion}). Exploré también dos caminos que después excluí del alcance principal, aunque no los considero incorrectos:
+
+\begin{itemize}
+  \item un deflactor común para expresar montos en pesos de 2024;
+  \item una réplica del diseño muestral con el método \textit{jackknife} por conglomerados.
+\end{itemize}
+
+La sección~\ref{sec:retos} explica por qué. Ambos se conservan en el repositorio con su documentación.
+
+\textbf{Base de determinantes (notebook 12).} Finalmente preparé una base por año con el universo de análisis (sección~\ref{sec:universo}). Esta etapa también fue iterativa. Cuando el modelado mostró que faltaban la ocupación y el sector (capítulo~2), regresé a los notebooks 05 y 12 para recuperar esos códigos de la tabla \texttt{trabajos}. Verifiqué que las columnas previas de las bases quedaran idénticas.
+
+\begin{implementacion}
+  \textbf{Implementación:} notebooks~\nbnum{01} a \nbnum{05} y \nbnum{12}; bitácoras \revision{1} a \revision{4}.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Retos que enfrenté y cómo los resolví}\label{sec:retos}
+
+\subsection{Uniones que duplican personas}\label{sec:uniones}
+
+Como explico en la sección~\ref{sec:estructura}, \texttt{trabajos} e \texttt{ingresos} tienen varias filas por persona.
+
+\begin{itemize}
+  \item \textbf{Solución:} agregué ambas tablas a nivel persona \emph{antes} de cualquier unión.
+  \item \textbf{Validación:} exigí en cada unión una relación de muchos a uno y verifiqué que el número de filas no cambiara.
+  \item \textbf{Resultado:} ninguna llave final tiene duplicados.
+\end{itemize}
+
+\subsection{Etiquetas contaminadas y catálogos que cambian}\label{sec:catalogos}
+
+\textbf{Etiquetas dañadas.} Algunas etiquetas vienen dañadas en los archivos fuente. Por ejemplo:
+
+\begin{itemize}
+  \item en la seguridad social de 2020 y 2022, la etiqueta del código 2 aparece como texto invertido mezclado con otra descripción (\enquote{\textit{No nóicpircseD .0202 y}});
+  \item en 2024 ocurre algo similar con el estado conyugal, la autoadscripción étnica y el parentesco;
+  \item la asistencia escolar de 2020 y 2022 tenía dañada la etiqueta \enquote{No}.
+\end{itemize}
+
+Si hubiera comparado por etiqueta, habría creado categorías falsas.
+
+\textbf{Catálogos que cambian.} Además, algunos catálogos cambian entre levantamientos:
+
+\begin{itemize}
+  \item en 2024 el código 08 de escolaridad pasó a significar \textit{Especialidad} y desplazó a Maestría y Doctorado;
+  \item la ocupación pasa de la clasificación SINCO 2011 a SINCO 2019 \parencite{inegi_sinco2011,inegi_sinco2019};
+  \item el sector de actividad pasa de SCIAN 2013 a SCIAN 2018 \parencite{inegi_scian2013,inegi_scian2018}.
+\end{itemize}
+
+\textbf{Solución.} Homologué \emph{por código}, no por etiqueta. Cada código se coteja contra su etiqueta esperada, y la ejecución se detiene si aparece un código no catalogado. Para que las categorías fueran comparables entre años:
+
+\begin{itemize}
+  \item usé la ocupación a nivel de división (nueve grupos SINCO);
+  \item usé el sector en once agrupaciones amplias;
+  \item agrupé la escolaridad en ocho niveles, con Especialidad, Maestría y Doctorado dentro de Posgrado.
+\end{itemize}
+
+\subsection{Faltantes que no son faltantes, y ceros que sí son datos}\label{sec:faltantes}
+
+Para cada variable con faltantes definí primero su \emph{universo de aplicación}, y solo después interpreté el faltante. Distinguí entre faltantes estructurales, compatibles con un mecanismo aleatorio y potencialmente informativos \parencite{little2019}. Encontré tres situaciones:
+
+\begin{itemize}
+  \item \textbf{Faltantes estructurales.} Casi todos los faltantes importantes se explican por el cuestionario. Por ejemplo:
+  \begin{itemize}
+    \item el estado conyugal no se pregunta a menores de 12 años;
+    \item el contrato solo existe para trabajadores subordinados con pago.
+  \end{itemize}
+  Dentro de su universo, esas variables están completas. No imputé ningún valor.
+  \item \textbf{Personas sin trabajo principal.} Entre 3.5\% y 4.9\% de las personas con ingreso laboral no reportan un trabajo principal. Verifiqué que esa condición coincide exactamente con tener 0 horas y 0 trabajos registrados. En lugar de imputarlas o descartarlas, les asigné una categoría explícita, \textit{No aplica: sin trabajo principal}.
+  \item \textbf{Ceros legítimos.} El ingreso laboral igual a cero no es un faltante: el 94.7\% de las personas sin trabajo reportado tiene ingreso laboral cero. Mantuve los ceros como dato. El universo de análisis, sin embargo, se limita a ingresos positivos (sección~\ref{sec:universo}).
+\end{itemize}
+
+\subsection{¿Pesos nominales o pesos de 2024?}\label{sec:deflactor}
+
+Para comparar niveles de ingreso entre años hay que deflactar. En el \nb{10} construí un deflactor común por año, calibrado para que el ingreso corriente promedio de los hogares reprodujera la cifra oficial en pesos de 2024. Los factores resultantes se muestran en el Cuadro~\ref{tab:deflactor}.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Factor anual para expresar montos en pesos de 2024}
+    \label{tab:deflactor}
+    \begin{tabular*}{0.62\textwidth}{@{\extracolsep{\fill}}l rrrr@{}}
+      \toprule
+      Año & 2018 & 2020 & 2022 & 2024 \\
+      \midrule
+      Factor & 1.3504 & 1.2602 & 1.1051 & 1.0000 \\
+      \bottomrule
+    \end{tabular*}
+    \fuentecuadro[Se usa solo como referencia descriptiva; ningún modelo lo aplica.]{elaboración propia; \nb{10} y \repo{docs/deflactores_precios_2024.csv}.}
+  \end{threeparttable}
+\end{table}
+
+El factor está calibrado con el ingreso \emph{del hogar}, y no verifiqué que fuera válido para el ingreso laboral \emph{individual}. Por eso decidí:
+
+\begin{itemize}
+  \item \textbf{Modelar con el ingreso nominal trimestral.} No pierdo nada al hacerlo, porque el modelo trabaja con diferencias de logaritmos. Si todos los ingresos de un año se multiplican por un mismo factor de precios $k$, la diferencia $\ln(k y_1) - \ln(k y_2) = \ln y_1 - \ln y_2$ no cambia. Las brechas porcentuales son comparables entre años sin deflactar; los niveles en pesos no lo son.
+  \item \textbf{Usar el factor solo como referencia descriptiva.} No lo apliqué en ningún modelo.
+\end{itemize}
+
+\subsection{Diseño muestral y ponderadores}\label{sec:diseno}
+
+La ENIGH incluye un factor de expansión, estratos de diseño y unidades primarias de muestreo. Dos detalles de la documentación fueron importantes:
+
+\begin{itemize}
+  \item \textbf{Dónde está el factor.} En 2018 y 2020 el factor solo aparece en las tablas de vivienda y de hogar. Desde 2022 aparece en todas. Para mantener la consistencia, cada persona hereda el factor de su hogar.
+  \item \textbf{Doble ponderación.} Multiplicar ese factor por el número de integrantes sobre filas que ya son personas infla la población entre 4.3 y 4.5 veces. Lo verifiqué y lo evité.
+\end{itemize}
+
+Con el factor correcto, la base representa entre 123.9 millones de personas (2018) y 130.3 millones (2024).
+
+En el \nb{11} implementé una aproximación del diseño complejo con el método \textit{jackknife} por conglomerados. Las réplicas no son las oficiales y la validación externa quedó pendiente, así que la excluí del flujo principal. Por eso:
+
+\begin{itemize}
+  \item los modelos usan errores estándar \emph{agrupados por hogar} (capítulo~2);
+  \item la sensibilidad a los ponderadores se evalúa al final del análisis (capítulo~3).
+\end{itemize}
+
+\subsection{La escala geográfica}\label{sec:escala}
+
+El municipio tiene muy pocas observaciones para hacer inferencia (sección~\ref{sec:revisiones}). Por eso usé tres escalas:
+
+\begin{itemize}
+  \item \textbf{Región:} las cuatro regiones que usa el Banco de México en sus reportes regionales (Norte, Centro Norte, Centro y Sur) \parencite{banxico_regiones}.
+  \item \textbf{Tamaño de localidad:} cuatro categorías:
+  \begin{itemize}
+    \item menos de 2,500 habitantes;
+    \item 2,500 a 14,999;
+    \item 15,000 a 99,999;
+    \item 100,000 o más.
+  \end{itemize}
+  Lo incluí porque forma parte de la lógica de estratificación del propio INEGI \parencite{inegi_diseno2024}.
+  \item \textbf{Entidad federativa:} solo para los efectos estatales, con una corrección por el ruido muestral (capítulo~2).
+\end{itemize}
+
+\begin{implementacion}
+  \textbf{Implementación:} notebooks~\nbnum{02}, \nbnum{03}, \nbnum{05}, \nbnum{08}, \nbnum{10} y \nbnum{11}; criterios de faltantes en \repo{reports/calidad_faltantes_y_ceros.md}.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Universo de análisis y variable de respuesta}\label{sec:universo}
+
+\textbf{Unidad de análisis.} La persona de \emph{18 años o más con ingreso laboral o de negocio trimestral positivo}, en cada levantamiento.
+
+\textbf{Variable de respuesta.} El ingreso laboral y de negocio trimestral de la persona, en pesos nominales. Lo construí sumando sus registros de la tabla \texttt{ingresos} con las claves P001 a P022 y P067 a P081, que corresponden a los ingresos por trabajo y por negocios propios. En el capítulo~2 justifico modelarlo en logaritmos.
+
+\textbf{Por qué ingresos positivos.} Condicionar a ingresos positivos responde a la pregunta de qué se asocia con el \emph{monto} del ingreso de quien lo percibe. No modela quién llega a tener ingreso laboral. Esa decisión de participación, especialmente relevante para la brecha de género, queda como limitación.
+
+El Cuadro~\ref{tab:universo} muestra cómo se llega a la muestra de cada año.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Flujo del universo de análisis por año}
+    \label{tab:universo}
+    \begin{tabular}{@{}l rrrr@{}}
+      \toprule
+       & 2018 & 2020 & 2022 & 2024 \\
+      \midrule
+      Personas en la ENIGH & 269,206 & 315,743 & 309,684 & 308,598 \\
+      De 18 años o más & 181,923 & 219,914 & 217,375 & 218,828 \\
+      Con ingreso laboral o de negocio positivo & 120,054 & 139,394 & 141,514 & 141,579 \\
+      Excluidas por la regla de plausibilidad & 0 & 0 & 0 & 1 \\
+      \midrule
+      \textbf{Muestra de análisis} & \textbf{120,054} & \textbf{139,394} & \textbf{141,514} & \textbf{141,578} \\
+      \addlinespace
+      Hogares de las personas en la muestra & 67,807 & 79,365 & 80,217 & 80,872 \\
+      Población representada (millones, con factor) & 56.0 & 56.3 & 59.5 & 61.1 \\
+      \bottomrule
+    \end{tabular}
+    \fuentecuadro{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); notebooks~\nbnum{12} y \nbnum{15}.}
+  \end{threeparttable}
+\end{table}
+
+El Cuadro~\ref{tab:descriptivos} describe la muestra de cada año. Destacan cuatro rasgos:
+
+\begin{itemize}
+  \item \textbf{Ingreso:} la mediana nominal pasa de 14,434 pesos trimestrales en 2018 a 24,246 en 2024. Con el factor de la sección~\ref{sec:deflactor}, la mediana de 2018 equivale a unos 19,500 pesos de 2024.
+  \item \textbf{Escolaridad:} la composición se desplaza hacia niveles más altos.
+  \item \textbf{Composición estable:} la participación de mujeres, la de cada región y la inserción laboral cambian poco.
+  \item \textbf{Cola derecha:} es muy larga. El percentil 99 ronda los 110 mil a 155 mil pesos, pero el máximo llega a varios millones.
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Descripción de la muestra de análisis por año}
+    \label{tab:descriptivos}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash\hangindent=1em}p{5.6cm} rrrr@{}}
+      \toprule
+       & 2018 & 2020 & 2022 & 2024 \\
+      \midrule
+      \subtitulo{Ingreso laboral trimestral (pesos nominales)} \\
+      \quad Percentil 25 & 6,750 & 6,049 & 9,984 & 12,433 \\
+      \quad Mediana & 14,434 & 14,674 & 19,565 & 24,246 \\
+      \quad Percentil 75 & 23,503 & 24,408 & 31,547 & 38,225 \\
+      \quad Percentil 99 & 111,387 & 113,478 & 143,204 & 154,663 \\
+      \quad Máximo & 3,684,098 & 10,688,918 & 6,854,754 & 17,021,739 \\
+      \addlinespace
+      \subtitulo{Composición (\%)} \\
+      \quad Mujeres & 40.2 & 40.3 & 41.7 & 41.9 \\
+      \quad Región Norte & 22.0 & 22.1 & 22.7 & 22.7 \\
+      \quad Región Centro Norte & 29.9 & 29.8 & 29.3 & 29.6 \\
+      \quad Región Centro & 25.6 & 25.7 & 25.5 & 25.2 \\
+      \quad Región Sur & 22.5 & 22.4 & 22.5 & 22.6 \\
+      \quad Localidad rural (menos de 2,500 hab.) & 36.7 & 37.2 & 36.9 & 37.5 \\
+      \quad Localidad urbana grande (100,000 hab. o más) & 36.6 & 36.1 & 36.8 & 38.5 \\
+      \quad Primaria o menos & 28.4 & 26.3 & 24.0 & 22.9 \\
+      \quad Secundaria & 30.4 & 30.0 & 29.7 & 29.7 \\
+      \quad Media superior, técnica o normal & 23.5 & 24.5 & 25.4 & 25.5 \\
+      \quad Licenciatura o posgrado & 17.7 & 19.3 & 20.8 & 21.8 \\
+      \quad Trabajo subordinado & 73.5 & 71.2 & 73.8 & 74.1 \\
+      \quad Trabajo independiente & 22.3 & 23.9 & 22.7 & 22.2 \\
+      \quad Sin trabajo principal & 4.3 & 4.9 & 3.5 & 3.7 \\
+      \bottomrule
+    \end{tabular}
+    \fuentecuadro[Estadísticos muestrales sin ponderar, antes de aplicar la regla de plausibilidad.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); notebooks~\nbnum{12} y \nbnum{15}.}
+  \end{threeparttable}
+\end{table}
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{12}, ejecutado una vez por año. La homologación de categorías se valida en el \nb{15}.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Limpieza, valores extremos y discrepancias}\label{sec:limpieza}
+
+\subsection{Una cola derecha muy larga}\label{sec:cola}
+
+La distribución del ingreso laboral es fuertemente asimétrica (Figura~\ref{fig:distribucion}). En escala original tiene una cola derecha muy larga. En escala logarítmica la masa se concentra alrededor de la mediana, pero aparece una cola izquierda larga de ingresos muy pequeños.
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Distribución del ingreso laboral trimestral, 2024}
+  \label{fig:distribucion}
+  \includegraphics[width=\textwidth]{cap1_distribucion_ingreso}
+  \fuentefigura[Escala original a la izquierda, truncada en el percentil 99 solo para la visualización, y escala logarítmica a la derecha.]{elaboración propia con datos de la ENIGH 2024 (INEGI); \nb{12}.}
+\end{figure}
+
+\subsection{Por qué no recorté las colas}\label{sec:norecorte}
+
+Una salida tentadora para \enquote{estabilizar} la varianza era eliminar los valores más altos y más bajos de cada grupo. \emph{No lo hice.} Eliminar observaciones según el valor de la variable dependiente trunca la muestra y sesga los coeficientes \parencite{hausman1977}. Además, sube el ajuste de manera artificial, porque quita precisamente lo que el modelo no logra explicar. Los valores extremos legítimos se atienden con estimadores robustos y cuantílicos (capítulo~2), no borrándolos.
+
+\subsection{La regla de plausibilidad}\label{sec:plausibilidad}
+
+Sí excluí un caso evidente, mediante una regla única y documentada. Dentro de cada año calculé un puntaje robusto sobre el logaritmo del ingreso, usando la mediana y la desviación absoluta mediana en lugar de la media y la desviación estándar, que los propios extremos distorsionan \parencite{rousseeuw1993,leys2013}:
+\begin{equation}\label{eq:zrobusto}
+  z_i = \frac{\ln y_i - \mediana(\ln y)}{1.4826\,\MAD(\ln y)},
+\end{equation}
+y excluí los registros con $z_i > 8$. La constante 1.4826 hace que la MAD sea comparable con la desviación estándar bajo normalidad.
+
+La regla excluye \emph{un solo registro} (Cuadro~\ref{tab:plausibilidad} y Figura~\ref{fig:plausibilidad}): una persona que en 2024 reporta 17.0 millones de pesos trimestrales, 2.8 veces el siguiente valor más alto, con $z = 8.38$. En los demás años ningún caso supera el umbral; el puntaje máximo está entre 6.5 y 7.3.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Regla de plausibilidad por año}
+    \label{tab:plausibilidad}
+    \begin{tabular}{@{}l rrrr@{}}
+      \toprule
+       & 2018 & 2020 & 2022 & 2024 \\
+      \midrule
+      Puntaje robusto máximo & 6.46 & 7.03 & 7.34 & 8.38 \\
+      Ingreso máximo (millones de pesos) & 3.68 & 10.69 & 6.85 & 17.02 \\
+      Razón entre el máximo y el segundo valor & 1.20 & 1.78 & 1.08 & 2.85 \\
+      Registros excluidos & 0 & 0 & 0 & 1 \\
+      Registros con $z < -8$ (conservados) & 60 & 28 & 110 & 113 \\
+      \bottomrule
+    \end{tabular}
+    \fuentecuadro[El puntaje robusto se define en la ecuación~\eqref{eq:zrobusto}.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+  \end{threeparttable}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Puntaje robusto del logaritmo del ingreso por año}
+  \label{fig:plausibilidad}
+  \includegraphics[width=\textwidth]{cap1_plausibilidad}
+  \fuentefigura[Se indica el umbral de la regla de plausibilidad.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+\end{figure}
+
+Debo ser transparente en tres puntos:
+
+\begin{itemize}
+  \item \textbf{El umbral se fijó después de ver el caso.} Por eso lo presento como una decisión documentada y no como una prueba estadística. El perfil del registro es económicamente posible: un empleador de 62 años, con licenciatura, en una empresa de 11 a 50 personas.
+  \item \textbf{Su influencia es casi nula en el modelo logarítmico.} El $R^2$ pasa de 0.44207 a 0.44213; por distancia de Cook \parencite{cook1977} ocupa el lugar 329. En cambio, en un modelo en pesos es la observación más influyente: con él el $R^2$ es 0.070 y sin él 0.136. Esto ilustra lo frágil que sería modelar en niveles (capítulo~2).
+  \item \textbf{La regla es de una sola cola.} Los ingresos muy bajos ($z < -8$, entre 28 y 113 casos por año) son plausibles: trabajos de pocas horas o pagos esporádicos. Por eso los conservé.
+\end{itemize}
+
+Apliqué una sola corrección adicional: las horas trabajadas se acotan a 112 a la semana, 16 horas por siete días. Afecta entre 433 y 612 registros por año.
+
+\subsection{Discrepancias que revisé}\label{sec:discrepancias}
+
+Además de los casos ya descritos, tres comparaciones me sirvieron para detectar problemas o descartarlos:
+
+\begin{itemize}
+  \item \textbf{Integrantes del hogar.} El número de integrantes reconstruido desde \texttt{poblacion} coincide con el oficial en el 99.87\% de los hogares; la diferencia máxima es de 6 personas. Conservé la variable oficial.
+  \item \textbf{Hogares sin registros de ingreso.} En 250 hogares el conteo de personas con registros de ingreso salía vacío. Verifiqué que esos hogares sí tienen integrantes y que ninguno tiene registros de ingreso, así que el valor correcto es cero y no un faltante.
+  \item \textbf{Índice de Gini.} Mi Gini nacional del ingreso corriente de los hogares queda entre 1.8 y 2.4 puntos por debajo del que reporta el Banco de México para 2018, 2020 y 2022, y hasta 3.2 puntos en una región \parencite{banxico_gini2024}. La diferencia no proviene de mis bases: el cálculo directo sobre \texttt{concentradohogar} da exactamente el mismo valor. Al cambiar la unidad de distribución, la discrepancia disminuye. Esto sugiere que la diferencia está en la definición del ingreso y de la unidad que usan esas estimaciones. No forcé la coincidencia; la registro como reproducción parcial.
+\end{itemize}
+
+\begin{implementacion}
+  \textbf{Implementación:} notebooks~\nbnum{05}, \nbnum{08}, \nbnum{09} y \nbnum{15} (sección de plausibilidad y la tabla \repo{outputs/especificacion_validacion_fuera_muestra/influencia_exclusion.csv}).
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Lo que mostró la exploración descriptiva}\label{sec:exploracion}
+
+Antes de modelar exploré la desigualdad y las brechas territoriales con estadísticos ponderados por el factor de expansión. Dos resultados orientaron el resto del trabajo.
+
+\textbf{La desigualdad del ingreso de los hogares disminuyó en las cuatro regiones.} El Gini nacional del ingreso corriente de los hogares pasó de 43.8 en 2018 a 42.6 en 2020, 41.3 en 2022 y 40.1 en 2024. La caída ocurre en las cuatro regiones (Figura~\ref{fig:gini}). El Sur, la región más desigual en 2018, sigue siéndolo en 2024.
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Índice de Gini del ingreso corriente de los hogares por región, 2018--2024}
+  \label{fig:gini}
+  \includegraphics[width=0.78\textwidth]{cap1_gini_regiones}
+  \fuentefigura[Regiones del Banco de México; estimaciones ponderadas con el factor de expansión.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{09}.}
+\end{figure}
+
+\textbf{Las brechas territoriales son grandes.} En 2024 la mediana del ingreso corriente per cápita de las personas que viven en localidades de 100,000 habitantes o más duplica aproximadamente la de quienes viven en localidades de menos de 2,500 (Figura~\ref{fig:gradiente}). Entre regiones, la mediana del Norte es casi el doble de la del Sur.
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Mediana del ingreso corriente per cápita por tamaño de localidad, 2024}
+  \label{fig:gradiente}
+  \includegraphics[width=0.9\textwidth]{cap1_gradiente_localidad}
+  \fuentefigura[Mediana ponderada del ingreso corriente per cápita del hogar, distribuido entre personas.]{elaboración propia con datos de la ENIGH 2024 (INEGI); \nb{09}.}
+\end{figure}
+
+Estas brechas son \emph{descriptivas}: comparan poblaciones con escolaridad, ocupaciones y estructuras de edad distintas. La pregunta que motiva los capítulos siguientes es cuánto de esas diferencias se mantiene cuando se compara a personas con características semejantes. También importa cómo cambió esa parte \enquote{no explicada} entre 2018 y 2024. Responderla requiere un modelo de regresión, que es el tema del capítulo~2.
+
+\begin{implementacion}
+  \textbf{Implementación:} notebooks~\nbnum{06} (tablero exploratorio), \nbnum{07} (análisis regional) y \nbnum{09} (desigualdad territorial).
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Síntesis del capítulo}\label{sec:sintesis1}
+
+Al terminar esta etapa contaba con:
+
+\begin{itemize}
+  \item \textbf{Cuatro bases anuales} de personas adultas con ingreso laboral positivo, de 120 mil a 142 mil observaciones cada una, construidas sin duplicar registros.
+  \item \textbf{Categorías homologadas por código} entre años, con validaciones que detienen la ejecución ante cualquier código inesperado.
+  \item \textbf{Faltantes interpretados según su universo}, sin imputaciones, y una regla de plausibilidad que excluye un solo caso.
+  \item \textbf{Un conjunto de decisiones documentadas:}
+  \begin{itemize}
+    \item ingreso nominal;
+    \item errores agrupados por hogar en lugar del diseño muestral completo;
+    \item región, tamaño de localidad y entidad como escalas geográficas.
+  \end{itemize}
+\end{itemize}
+
+Tres rasgos de los datos condicionan la interpretación de todo lo que sigue:
+
+\begin{itemize}
+  \item los montos son nominales;
+  \item las estimaciones principales no usan los ponderadores;
+  \item solo observo a quien tiene ingreso laboral positivo.
+\end{itemize}

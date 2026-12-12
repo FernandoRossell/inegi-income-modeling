@@ -1,0 +1,183 @@
+% ===========================================================================
+% Preámbulo de la tesina
+% Motor: pdfLaTeX + biber (compatible con TeX Live, MiKTeX y Overleaf).
+% ===========================================================================
+
+% --- Idioma y tipografía ---------------------------------------------------
+\usepackage{scrhack}               % compatibilidad de KOMA-Script con otros paquetes
+\usepackage{etoolbox}
+\usepackage[T1]{fontenc}
+% El idioma principal es el último (español); el inglés solo se usa para dividir
+% palabras en los títulos de las referencias en inglés.
+\usepackage[english,spanish,es-cuadro,es-nodecimaldot,es-noquoting,es-notilde,
+            es-nolists,es-nosectiondot]{babel}
+\spanishplainpercent              % «100%» sin espacio antes del signo, como en el borrador
+\unaccentedoperators              % \max como «max»: la fuente de operadores no tiene la «á» acentuada
+\usepackage{newpxtext}            % texto en Palatino (cifras alineadas por defecto)
+\usepackage{newpxmath}            % matemáticas a juego
+\usepackage[scaled=0.86]{beramono}% monoespaciada para rutas de archivos
+\usepackage{microtype}
+\usepackage[autostyle,spanish=mexican]{csquotes}  % comillas “ ” de México
+
+% --- Interlineado ------------------------------------------------------------
+\usepackage{setspace}
+\setstretch{1.25}
+\recalctypearea                    % KOMA recalcula la caja de texto con el interlineado
+
+% --- Colores -----------------------------------------------------------------
+\usepackage[dvipsnames]{xcolor}
+\definecolor{acento}{RGB}{31,73,125}   % azul sobrio para enlaces y filetes
+\definecolor{gristenue}{RGB}{244,245,247}
+
+% --- Matemáticas -------------------------------------------------------------
+\usepackage{amsmath}
+\DeclareMathOperator{\mediana}{mediana}
+\DeclareMathOperator{\MAD}{MAD}
+
+% --- Figuras y cuadros -------------------------------------------------------
+\usepackage{graphicx}
+\graphicspath{{figuras/}}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{threeparttable}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}   % columna de texto flexible
+\newcommand{\subtitulo}[1]{\multicolumn{5}{@{}l}{\textit{#1}}}  % fila de subtítulo en cuadros de 5 columnas
+
+% Títulos: la etiqueta («Cuadro 1.1») en negritas en su propia línea y el título
+% en cursivas debajo, como en APA 7. Título arriba; nota y fuente abajo.
+\usepackage{caption}
+\captionsetup{
+  format=plain, labelsep=newline, labelfont=bf, textfont=it,
+  justification=raggedright, singlelinecheck=false,
+  position=top, skip=5pt}
+
+% Colocación de flotantes: nunca antes del punto del texto donde se definen
+% (evita que un cuadro aparezca arriba del título de su sección) y, en páginas
+% solo de flotantes, alineados arriba.
+\usepackage{flafter}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.7}
+\makeatletter
+\setlength{\@fptop}{0pt}
+\setlength{\@fpsep}{14pt}
+\setlength{\@fpbot}{0pt plus 1fil}
+\makeatother
+
+% Nota opcional y fuente debajo de cuadros (dentro de threeparttable) y de figuras:
+%   \fuentecuadro[nota]{fuente}   \fuentefigura[nota]{fuente}
+\NewDocumentCommand{\fuentecuadro}{o m}{%
+  \begin{tablenotes}[flushleft]\footnotesize\raggedright
+    \IfValueT{#1}{\item[] \textit{Nota:} #1}
+    \item[] \textit{Fuente:} #2
+  \end{tablenotes}}
+\NewDocumentCommand{\fuentefigura}{o m}{%
+  \par\vspace{3pt}{\footnotesize\raggedright
+    \IfValueT{#1}{\textit{Nota:} #1\par}%
+    \textit{Fuente:} #2\par}}
+
+% Cuadros en tamaño de letra un poco menor y con interlineado sencillo.
+% Los cuadros muy anchos (regresiones) van en una página horizontal propia:
+% \afterpage{\begin{landscape}...\end{landscape}} la inserta después de la
+% página en curso, y pdflscape la muestra girada en el visor de PDF.
+\usepackage{pdflscape}
+\usepackage{afterpage}
+\AtBeginEnvironment{table}{\small\setstretch{1}}
+\AtBeginEnvironment{figure}{\setstretch{1}}
+
+% --- Listas ------------------------------------------------------------------
+\usepackage{enumitem}
+\setlist{itemsep=1pt, topsep=4pt, parsep=0pt, leftmargin=1.6em}
+\setlist[itemize,1]{label=\textbullet}
+\setlist[itemize,2]{label=\textendash}
+
+% --- Encabezados y títulos ---------------------------------------------------
+\setkomafont{disposition}{\normalfont\bfseries}
+\setkomafont{chapter}{\Huge}
+\setkomafont{chapterprefix}{\normalfont\large\scshape\color{acento}}
+\renewcommand*{\chapterformat}{\chapappifchapterprefix{\nobreakspace}\thechapter}
+\RedeclareSectionCommand[beforeskip=0pt, afterskip=2.5\baselineskip]{chapter}
+
+\usepackage[headsepline=0.4pt]{scrlayer-scrpage}
+\pagestyle{scrheadings}
+\clearpairofpagestyles
+\automark[section]{chapter}
+\ohead{\headmark}
+\cfoot*{\pagemark}
+\setkomafont{pageheadfoot}{\normalfont\small\itshape}
+\setkomafont{pagenumber}{\normalfont\small}
+
+% --- Recuadro de implementación ----------------------------------------------
+% Señala en qué notebook del repositorio está el código de cada sección.
+\usepackage[most]{tcolorbox}
+\newtcolorbox{implementacion}{%
+  enhanced, breakable, sharp corners,
+  colback=gristenue, colframe=gristenue,
+  borderline west={2pt}{0pt}{acento},
+  boxrule=0pt, left=8pt, right=8pt, top=3pt, bottom=3pt,
+  fontupper=\small\setstretch{1}\raggedright,
+  before skip=8pt, after skip=10pt}
+
+% --- Bibliografía (APA 7) ----------------------------------------------------
+% autolang=hyphen: las entradas en inglés conservan su división silábica, pero
+% las palabras de la referencia («Consultado», «ed.») quedan en español.
+\usepackage[style=apa, backend=biber, autolang=hyphen]{biblatex}
+\addbibresource{referencias.bib}
+\renewcommand*{\bibfont}{\raggedright}   % APA 7: lista alineada a la izquierda
+\setcounter{biburlnumpenalty}{9000}      % permite cortar URL largas sin estirar espacios
+\setcounter{biburllcpenalty}{9000}
+\setcounter{biburlucpenalty}{9000}
+
+% --- Enlaces -----------------------------------------------------------------
+\usepackage{hyperref}
+\hypersetup{
+  colorlinks = true,
+  linkcolor  = acento,
+  citecolor  = acento,
+  urlcolor   = acento,
+  pdflang    = es-MX,
+  bookmarksnumbered = true,
+}
+\urlstyle{same}
+
+% --- Repositorio y notebooks -------------------------------------------------
+% Todas las referencias apuntan a la versión fija del repositorio (etiqueta
+% \repotag), que se crea al entregar la tesina.
+\newcommand{\repourl}{https://github.com/FernandoRossell/inegi-income-modeling}
+\newcommand{\repotag}{tesis-v1}
+
+% Nombre de archivo de cada notebook (sin extensión).
+\makeatletter
+\@namedef{nb@00}{00_notebook_principal}
+\@namedef{nb@estabilidad}{estabilidad_de_bases}
+\@namedef{nb@01}{01_revision_1_eda}
+\@namedef{nb@02}{02_limpieza_enriquecimiento}
+\@namedef{nb@03}{03_decodificacion_categoricas}
+\@namedef{nb@04}{04_relaciones_entre_bases}
+\@namedef{nb@05}{05_bases_analiticas}
+\@namedef{nb@06}{06_dashboard_exploratorio}
+\@namedef{nb@07}{07_analisis_regional_ingresos}
+\@namedef{nb@08}{08_calidad_bases_analiticas}
+\@namedef{nb@09}{09_desigualdad_territorial}
+\@namedef{nb@10}{10_homologacion_monetaria}
+\@namedef{nb@11}{11_diseno_muestral_formal}
+\@namedef{nb@12}{12_preparacion_base_determinantes}
+\@namedef{nb@13}{13_regresion_diagnostico_determinantes}
+\@namedef{nb@14}{14_comparacion_temporal_determinantes}
+\@namedef{nb@15}{15_especificacion_validacion_fuera_muestra}
+\@namedef{nb@16}{16_interpretacion_modelo_final}
+\@namedef{nb@17}{17_figuras_y_cuadros_tesis}
+% \nbnum{12}: el número del notebook, enlazado al archivo.
+\newcommand{\nbnum}[1]{%
+  \@ifundefined{nb@#1}{\PackageError{tesis}{Notebook #1 sin definir}{}}{}%
+  \href{\repourl/blob/\repotag/notebooks/\@nameuse{nb@#1}.ipynb}{#1}}
+\makeatother
+% \nb{12}: «notebook 12», enlazado.
+\newcommand{\nb}[1]{notebook~\nbnum{#1}}
+% \repo{ruta}: ruta de un archivo del repositorio, enlazada (solo rutas ASCII).
+\newcommand{\repo}[1]{\href{\repourl/blob/\repotag/#1}{\nolinkurl{#1}}}
+% \revision{1}: bitácora «reports/revisión 1.md», enlazada.
+\newcommand{\revision}[1]{%
+  \href{\repourl/blob/\repotag/reports/revisi\%C3\%B3n\%20#1.md}{\texttt{reports/revisión~#1.md}}}

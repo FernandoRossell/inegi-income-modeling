@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Escalera de especificaciones]{Escalera de especificaciones: $R^2$ de validación cruzada agrupada por hogar}
+    \label{tab:escalera}
+    \begin{tabularx}{\textwidth}{@{}l L r rrrr@{}}
+      \toprule
+       & & & \multicolumn{4}{c}{$R^2$ de validación cruzada} \\
+      \cmidrule(l){4-7}
+      Modelo & Agrega al anterior & Parámetros & 2018 & 2020 & 2022 & 2024 \\
+      \midrule
+      M0 & Modelo común del notebook 14 & 24 & 0.446 & 0.429 & 0.426 & 0.442 \\
+      M1 & Edad cuadrática, \textit{spline} de horas y dos o más trabajos & 29 & 0.493 & 0.471 & 0.472 & 0.485 \\
+      M2 & Grados aprobados dentro del nivel & 30 & 0.495 & 0.473 & 0.474 & 0.487 \\
+      M3 & Parentesco, estado conyugal, etnia, alfabetismo, tamaño de empresa, estrato y hogar & 52 & 0.512 & 0.490 & 0.492 & 0.504 \\
+      M4 & Ocupación (9 divisiones) y sector (11 grupos) & 72 & 0.535 & 0.510 & 0.515 & 0.528 \\
+      \textbf{M5} & Cinco bloques de interacciones (modelo final) & 115 & \textbf{0.545} & \textbf{0.518} & \textbf{0.524} & \textbf{0.536} \\
+      \midrule
+      M5-E & M5 con entidad en lugar de región & 131 & 0.549 & 0.522 & 0.532 & 0.543 \\
+      M4-X & M4 con experiencia potencial en lugar de edad & 72 & 0.535 & 0.510 & 0.516 & 0.529 \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[Validación cruzada de cinco pliegues formados por hogares completos. Parámetros con intercepto. M5-E y M4-X son variantes de M5 y de M4, no peldaños de la escalera.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+  \end{threeparttable}
+\end{table}

@@ -1,0 +1,585 @@
+% ===========================================================================
+% Capítulo 3. Resultados
+% Fuente del texto: tesis/borrador/03_resultados.md
+% Los cuadros con datos se generan desde outputs/interpretacion_modelo_final/.
+% ===========================================================================
+\chapter{Resultados}\label{cap:resultados}
+
+En este capítulo presento lo que el modelo final dice sobre los determinantes del ingreso laboral: qué características se asocian con un ingreso mayor o menor, cómo difieren esas asociaciones en el territorio y cómo cambiaron entre 2018 y 2024. Organizo los resultados alrededor de las cuatro hipótesis de la tesina:
+
+\begin{itemize}
+  \item la escolaridad (H1), en la sección~\ref{sec:escolaridad};
+  \item la brecha de género (H2), en la sección~\ref{sec:genero};
+  \item el territorio (H3), en la sección~\ref{sec:territorio};
+  \item los cambios entre levantamientos (H4), en la sección~\ref{sec:cambios}.
+\end{itemize}
+
+Entre ellas describo el ciclo de vida, las características del trabajo y las del hogar. Cierro con las pruebas de robustez, que muestran qué resultados dependen del estimador, de la escala o de la ponderación.
+
+Todas las cifras provienen de la ejecución completa del \nb{16} del 1 de noviembre de 2026, con los cuatro levantamientos y sin submuestras. El notebook vuelve a estimar los modelos a partir de las bases que exporta el \nb{15}; no reutiliza coeficientes guardados.
+
+% ---------------------------------------------------------------------------
+\section{Cómo leer los resultados}\label{sec:lectura}
+
+\textbf{Los modelos.} Uso los tres modelos de la sección~\ref{sec:modelofinal}, estimados por separado en cada año con errores agrupados por hogar:
+
+\begin{itemize}
+  \item \textbf{M5}, el modelo final, para todos los determinantes salvo la asociación total de la escolaridad;
+  \item \textbf{M3}, sin ocupación ni sector, para la asociación total de la escolaridad;
+  \item \textbf{M5 con entidad}, para los efectos de las entidades federativas.
+\end{itemize}
+
+\textbf{La medida.} Cada resultado es un efecto promedio contrafactual (sección~\ref{sec:modelofinal}), expresado como diferencia porcentual. Por ejemplo, el efecto de ser mujer en 2024, $-28.0\%$, se lee así: si todas las personas de la muestra fueran mujeres, con sus mismas características, ocupación, sector y lugar de residencia, su ingreso típico sería 28.0\% menor que si todas fueran hombres. El ingreso típico es la media geométrica de $1+$ingreso, no el ingreso promedio. Cada cuadro indica la categoría de referencia de cada variable. Las variables del trabajo principal se evalúan solo entre quienes lo tienen.
+
+\textbf{Los cambios.} Expreso los cambios entre 2018 y 2024 en puntos porcentuales (pp) y los contrasto con la prueba $z$ de la sección~\ref{sec:modelofinal}. Al probar decenas de contrastes, algunos resultarían significativos por azar. Para evitarlo, ajusté los valores $p$ con el método de Holm dentro de cada familia de contrastes. La familia principal son los 61 efectos del modelo final, reunidos en los Cuadros~\ref{tab:efectos}, \ref{tab:escolaridad} y~\ref{tab:trabajo}. Como las diferencias porcentuales no dependen del nivel de precios (sección~\ref{sec:deflactor}), los cambios no requieren deflactar.
+
+\textbf{Cuatro precauciones:}
+
+\begin{enumerate}
+  \item \textbf{Son asociaciones, no efectos causales.} El modelo compara personas con las mismas características observadas, pero no descarta diferencias no observadas, como la habilidad, la calidad de la escuela o las redes.
+  \item \textbf{Describen la muestra.} Los promedios se calculan sobre las personas de la muestra de cada año, sin factores de expansión. En la sección~\ref{sec:rob_ponderacion} muestro que ponderar casi no cambia los efectos, salvo la magnitud de la brecha de género.
+  \item \textbf{No ajustan por costo de vida.} Los ingresos son nominales y no se corrigen por diferencias de precios entre regiones o tamaños de localidad. Parte de una brecha territorial puede reflejar el costo de vida.
+  \item \textbf{2020 es atípico.} Ese levantamiento se hizo durante la pandemia de COVID-19. Sus valores extremos en contrato, inserción laboral y localidades rurales pueden reflejar quién conservó su ingreso más que un cambio en los determinantes. Por eso el contraste principal es entre 2018 y 2024.
+\end{enumerate}
+
+\textbf{Una interpretación revisada.} La primera versión de esta interpretación reportaba los efectos del modelo final sin contrastarlos. Al revisarla encontré cuatro problemas:
+
+\begin{itemize}
+  \item \textbf{Sin robustez:} la brecha de género, el efecto más sensible a la cola baja de la distribución en el \nb{15}, no tenía ninguna prueba de robustez.
+  \item \textbf{Una lectura engañosa:} el mapa de calor de la brecha de género por región y tamaño de localidad sugería 16 estimaciones independientes, pero las 16 celdas salen de solo 7 parámetros del modelo.
+  \item \textbf{Muestra frente a población:} el texto describía los promedios como de la población, aunque se calculaban sobre la muestra sin ponderar.
+  \item \textbf{Una pregunta incompleta:} M5 compara personas con el mismo tipo de trabajo, así que no mide toda la desigualdad entre regiones.
+\end{itemize}
+
+Para corregirlos agregué tres cosas:
+
+\begin{itemize}
+  \item una sección de robustez con reglas de lectura fijadas antes de ejecutarla (sección~\ref{sec:robustez});
+  \item la brecha de género por región y por tamaño de localidad, en lugar de por celda (sección~\ref{sec:genero});
+  \item las capas de la brecha territorial (sección~\ref{sec:capas}).
+\end{itemize}
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 1 a 3; plan de la revisión en \repo{notebooks/siguientes_pasos.md}.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Panorama de los determinantes}\label{sec:panorama}
+
+El Cuadro~\ref{tab:efectos} reúne los efectos promedio del modelo final, salvo dos grupos: los de escolaridad, que presento en el Cuadro~\ref{tab:escolaridad} junto con los de M3, y los de ocupación, sector y tamaño de la empresa, que están en el Cuadro~\ref{tab:trabajo}.
+
+\input{cuadros/cap3_efectos_generales}
+
+Destacan tres rasgos generales:
+
+\begin{itemize}
+  \item \textbf{Casi todos los efectos son distintos de cero.} De los 244 efectos estimados (61 por año), 224 tienen un intervalo de confianza de 95\% que excluye el cero. Con 120 mil a 142 mil personas por año, la pregunta relevante no es si una asociación existe, sino qué tan grande es y si cambió.
+  \item \textbf{Las magnitudes son muy desiguales.} Las asociaciones más grandes, de 20\% a casi 100\%, son las del posgrado, la ocupación directiva, el sexo, el tamaño de la empresa y el tipo de inserción laboral. En cambio, el número de integrantes del hogar y la diferencia entre Primaria y Secundaria concluidas dentro de la misma ocupación apenas importan: menos de 1\% y de $-0.7\%$ a 2.2\%, respectivamente.
+  \item \textbf{El modelo explica algo más de la mitad de la variación.} Con un $R^2$ de 0.52 a 0.55, casi la mitad de las diferencias de ingreso entre personas se debe a factores que la ENIGH no observa.
+\end{itemize}
+
+Las secciones siguientes recorren cada grupo de determinantes.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, sección 3.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Escolaridad}\label{sec:escolaridad}
+
+La primera hipótesis plantea que la escolaridad se asocia positivamente con el ingreso laboral. La leo en M3, el modelo sin ocupación ni sector, porque la ocupación es en parte resultado de la escolaridad (sección~\ref{sec:m3m4}). El Cuadro~\ref{tab:escolaridad} presenta la prima de cada nivel concluido frente a Secundaria concluida en M3 y en M5, y la Figura~\ref{fig:prima} la muestra con sus intervalos de confianza.
+
+\input{cuadros/cap3_escolaridad_m3}
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Prima de cada nivel educativo concluido frente a Secundaria concluida}
+  \label{fig:prima}
+  \includegraphics[width=\textwidth]{cap3_prima_educativa}
+  \fuentefigura[Asociación total (M3, izquierda) y dentro de la ocupación y el sector (M5, derecha), por año, con intervalos de confianza de 95\%.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{16}.}
+\end{figure}
+
+\textbf{Un gradiente claro.} La prima crece con el nivel educativo en los cuatro años:
+
+\begin{itemize}
+  \item quien concluyó la Primaria tiene un ingreso entre 1.7\% y 5.3\% menor que quien concluyó la Secundaria, y quien no tiene escolaridad, entre 8.8\% y 17.7\% menor;
+  \item la Media superior se asocia con un ingreso de 11.2\% a 14.4\% mayor, y la educación Técnica o comercial, con uno de 12.6\% a 22.2\% mayor;
+  \item la Licenciatura se asocia con un ingreso de 43.4\% a 64.7\% mayor, y el Posgrado, con uno de 110.0\% a 171.9\% mayor: más del doble que con Secundaria;
+  \item la Normal tiene primas altas, de 52.2\% a 79.5\%, pero con intervalos amplios por su menor número de observaciones.
+\end{itemize}
+
+Además, en M5, cada grado aprobado dentro del nivel se asocia con un ingreso de 2.4\% a 2.9\% mayor. La hipótesis H1 se sostiene en los cuatro levantamientos.
+
+\textbf{Cuánto opera a través de la ocupación.} Dentro de la misma ocupación y sector (M5), las primas son menores: de 28.9\% a 41.8\% para la Licenciatura y de 68.0\% a 97.7\% para el Posgrado. En escala logarítmica, la prima de M5 conserva cerca de 70\% de la de M3 en ambos niveles, tanto en 2018 como en 2024. Es decir, alrededor de 30\% de la asociación de la educación superior con el ingreso pasa por el tipo de ocupación y de sector al que da acceso. El resto se observa entre personas con el mismo tipo de trabajo.
+
+\textbf{La prima es mayor en la parte alta de la distribución.} La regresión cuantílica (sección~\ref{sec:rob_colas}) muestra que en 2024 la prima de la Licenciatura en M5 es de 15.2\% en el cuantil 0.1 de la distribución condicional, de 26.7\% en la mediana y de 41.2\% en el cuantil 0.9. La del Posgrado pasa de 50.6\% a 87.7\% entre esos mismos cuantiles (Cuadro~\ref{tab:robustez}). La escolaridad no solo se asocia con un ingreso típico mayor, sino también con una mayor dispersión del ingreso.
+
+\textbf{Las primas cayeron.} La prima de la educación superior se redujo de manera sostenida entre 2018 y 2024. En M3, la de la Licenciatura bajó de 64.7\% a 43.4\% ($-21.2$~pp) y la del Posgrado, de 171.9\% a 110.0\% ($-61.9$~pp). También bajaron las de la Media superior ($-3.2$~pp) y la educación Técnica o comercial ($-9.6$~pp). La caída de las primas de Licenciatura y Posgrado:
+
+\begin{itemize}
+  \item es significativa también dentro de la ocupación (M5: $-12.9$ y $-29.8$~pp);
+  \item aparece en los tres cuantiles estimados y en la escala de Box--Cox (sección~\ref{sec:robustez});
+  \item se observa entre subordinados y entre independientes, aunque solo es significativa entre los primeros (Cuadro~\ref{tab:grupos}).
+\end{itemize}
+
+Es uno de los resultados más robustos del capítulo. En la sección~\ref{sec:cambios} lo relaciono con la caída de las primas de las ocupaciones mejor pagadas.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, sección 4.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Ciclo de vida y horas trabajadas}\label{sec:ciclo}
+
+Para describir el perfil de edad fijé la edad de todas las personas en cada valor de una rejilla, de 18 a 80 años cada dos años, y promedié las predicciones del modelo final. Hice lo mismo fijando además el sexo o el nivel educativo. Expreso el resultado frente a un perfil de referencia de cada año: los hombres de 40 años, o las personas con Secundaria a los 40 años. Así comparo la forma de los perfiles entre años, no su nivel nominal (Figura~\ref{fig:edad}).
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Perfiles de ingreso por edad según el modelo final}
+  \label{fig:edad}
+  \includegraphics[width=\textwidth]{cap3_perfiles_edad}
+  \fuentefigura[Panel superior: por sexo, frente a los hombres de 40 años. Panel inferior: por nivel educativo, frente a Secundaria a los 40 años. Intervalos de confianza de 95\%.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{16}.}
+\end{figure}
+
+\textbf{Un perfil cóncavo y estable.} El ingreso sube con la edad hasta los 40 a 44 años y baja después, como predice la ecuación de Mincer. Entre los hombres, el ingreso es menor que a los 40 años en:
+
+\begin{itemize}
+  \item 20.6\% a 24.2\% a los 18 años;
+  \item 14.0\% a 17.1\% a los 60 años;
+  \item 30.0\% a 35.4\% a los 70 años.
+\end{itemize}
+
+La forma del perfil es casi idéntica en los cuatro años. El de las mujeres tiene la misma forma, pero es más bajo; analizo la brecha entre ambos en la sección~\ref{sec:genero}.
+
+\textbf{Más escolaridad, perfiles más empinados.} El panel inferior de la Figura~\ref{fig:edad} muestra que el ingreso alcanza su máximo más tarde cuanto mayor es la escolaridad:
+
+\begin{itemize}
+  \item alrededor de los 36 años con Primaria y de los 38 con Secundaria;
+  \item de los 42 a 44 con Media superior;
+  \item de los 46 a 48 con Licenciatura;
+  \item después de los 50 con Posgrado.
+\end{itemize}
+
+Por eso la prima educativa crece en la primera parte de la vida laboral. En 2024, a la misma edad, el ingreso con Licenciatura es 19.8\% mayor que con Secundaria a los 30 años y 50.0\% mayor a los 50 años. Es el patrón que documentan \textcite{heckman2006}: los perfiles de ingreso no son paralelos entre niveles educativos, como supone la ecuación de Mincer original. Los extremos de la rejilla tienen poco soporte en los datos, porque casi nadie concluye una licenciatura a los 18 años, y el perfil del posgrado tiene intervalos amplios en las edades avanzadas.
+
+\textbf{Horas trabajadas.} El \textit{spline} de horas interactúa con la subordinación, así que construí el perfil dentro de cada grupo. Fijé las horas de cada persona con trabajo principal en una rejilla de 5 a 80 horas semanales y comparé con 40 horas (Figura~\ref{fig:horas}).
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Ingreso según las horas trabajadas, por tipo de inserción laboral}
+  \label{fig:horas}
+  \includegraphics[width=\textwidth]{cap3_perfil_horas}
+  \fuentefigura[Diferencia porcentual frente a 40 horas semanales dentro de cada grupo, por año. Las líneas punteadas marcan los nudos del \textit{spline} (20, 40, 48 y 60 horas).]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{16}.}
+\end{figure}
+
+Los perfiles se parecen por debajo de 40 horas y se separan por encima:
+
+\begin{itemize}
+  \item \textbf{Menos de 40 horas:} con 20 horas, el ingreso es 31.6\% a 33.6\% menor entre los subordinados y 35.6\% a 40.9\% menor entre los independientes.
+  \item \textbf{Subordinados, más de 40 horas:} el ingreso apenas crece. Es 3.4\% a 5.1\% mayor con 50 horas y 10.1\% a 12.1\% mayor con 60; después se estanca, con 12.3\% a 13.0\% más a las 80 horas.
+  \item \textbf{Independientes, más de 40 horas:} el ingreso sigue creciendo. Es 15.8\% a 20.2\% mayor con 50 horas, 30.7\% a 46.4\% mayor con 60 y 46.2\% a 57.1\% mayor con 80.
+\end{itemize}
+
+Una lectura posible es que el ingreso de un asalariado depende sobre todo del salario pactado, y las horas por encima de la jornada completa se reflejan poco en él. Para un independiente, en cambio, más horas suelen significar más ventas o más producción. La forma de ambos perfiles es estable entre años, lo que coincide con la prueba de Wald del \nb{14}: el coeficiente de las horas fue el único que no cambió entre levantamientos (sección~\ref{sec:modelocomun}).
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 5 y 6.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Brecha de género}\label{sec:genero}
+
+La segunda hipótesis plantea que existen diferencias de ingreso por género aun después de controlar por características observables. El Cuadro~\ref{tab:genero} resume la brecha total, por territorio y por inserción laboral.
+
+\input{cuadros/cap3_brecha_genero}
+
+\textbf{La brecha persiste con todos los controles.} Una mujer con la misma escolaridad, edad, estado conyugal, ocupación, sector, horas de trabajo, inserción laboral y lugar de residencia que un hombre tiene un ingreso típico 28.0\% a 31.1\% menor. La hipótesis H2 se sostiene en los cuatro levantamientos. La brecha se redujo 3.1~pp entre 2018 y 2024, un cambio significativo tras la corrección de Holm, pero sigue siendo una de las asociaciones más grandes del modelo.
+
+\textbf{Cambia a lo largo de la vida.} Por la interacción del sexo con la edad, la brecha no es constante (Figura~\ref{fig:edad}):
+
+\begin{itemize}
+  \item es mayor entre los más jóvenes: de 33.0\% a 36.7\% a los 18 años;
+  \item se reduce hasta su mínimo, de 25.2\% a 28.6\%, entre los 46 y los 56 años;
+  \item vuelve a ampliarse después de los 60 años.
+\end{itemize}
+
+Estos perfiles conservan el estado conyugal y el número de menores de cada persona como se observaron. Describen, por lo tanto, cómo cambia la brecha con la edad, no el efecto del matrimonio o de la crianza.
+
+\textbf{Es mayor cuanto más pequeña es la localidad.} En 2024 la brecha va de 21.8\% en las localidades de 100 mil habitantes o más a 35.0\% en las de menos de 2,500. Por región, va de 24.8\% en el Centro a 32.4\% en el Sur.
+
+\textbf{Se redujo en todas partes, salvo en el Sur.} Entre 2018 y 2024, la brecha se redujo entre 2.5 y 5.4~pp en los cuatro tamaños de localidad y en tres de las cuatro regiones. En el Sur no cambió: fue de 32.1\% en 2018 y de 32.4\% en 2024.
+
+\textbf{Por qué la presento por región y por localidad, y no por celda.} El modelo incluye las interacciones del sexo con la región y con el tamaño de localidad, pero no la interacción triple. En logaritmos, la brecha de cada combinación de región y localidad es la suma de una base, un desplazamiento por región y otro por localidad. Las 16 combinaciones provienen de 7 parámetros y no son estimaciones independientes. Presentarlas como 16 brechas, y probar 16 cambios, exageraría la información disponible. Por eso reporto las dos dimensiones por separado, con una familia de 8 contrastes de cambio.
+
+\textbf{Es muy distinta entre asalariados e independientes.} Al estimar el modelo por separado (sección~\ref{sec:rob_grupos}), la brecha es de 21.1\% a 23.9\% entre los subordinados y de 45.6\% a 49.8\% entre los independientes. La brecha conjunta, de 28\% a 31\%, promedia dos realidades muy distintas. Entre los subordinados se redujo 2.8~pp, un cambio significativo; entre los independientes, la reducción de 3.8~pp no lo es.
+
+\textbf{Su magnitud depende del estimador; su reducción no.} La brecha de género es el efecto más sensible a la forma de estimarlo (Cuadro~\ref{tab:robustez}). En 2024 es de:
+
+\begin{itemize}
+  \item 28.0\% con MCO;
+  \item 23.4\% con el estimador de Huber;
+  \item 32.0\% en el cuantil 0.1, 21.2\% en la mediana y 20.2\% en el cuantil 0.9;
+  \item 24.9\% con medias ponderadas por el factor de expansión.
+\end{itemize}
+
+Es mayor en la parte baja de la distribución, y su magnitud debe leerse como un rango de 21\% a 28\% según el estimador. La reducción entre 2018 y 2024, en cambio, es muy parecida con todos: 3.1~pp con MCO, 3.2 con Huber, 3.4 con la mediana y 2.7 en la escala de Box--Cox (Cuadro~\ref{tab:cambios}).
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 3, 5, 7.1, 8.1 y 9.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Inserción laboral y características del trabajo}\label{sec:trabajo}
+
+\textbf{Inserción laboral.} Como expliqué en la sección~\ref{sec:modelofinal}, la subordinación y el contrato se interpretan juntos, con el trabajo independiente como referencia (Cuadro~\ref{tab:efectos}):
+
+\begin{itemize}
+  \item \textbf{Subordinado con contrato:} tiene un ingreso típico 20.1\% a 22.3\% mayor que el de un independiente con las mismas características en 2018, 2022 y 2024, y 37.8\% mayor en 2020.
+  \item \textbf{Subordinado sin contrato:} la diferencia es pequeña, de 2.9\% a 3.7\% (10.1\% en 2020), y no resiste el cambio de escala. En Box--Cox cambia de signo ($-5.3\%$ en 2024; sección~\ref{sec:rob_escala}), así que no la interpreto.
+\end{itemize}
+
+Los promedios esconden distribuciones muy distintas (Cuadro~\ref{tab:robustez}). En el cuantil 0.1, el trabajo subordinado con contrato tiene un ingreso 143\% a 184\% mayor que el independiente; en el cuantil 0.9, 21\% a 29\% menor. El empleo asalariado con contrato protege la parte baja de la distribución, mientras que los ingresos más altos se concentran entre los independientes.
+
+\textbf{Seguridad social y contrato.} Tener seguridad social se asocia con un ingreso de 15.0\% a 16.2\% mayor, sin cambio entre 2018 y 2024 (0.2~pp). Entre los subordinados, el contrato escrito se asocia con un ingreso de 16.7\% a 17.9\% mayor, salvo en 2020 (25.2\%). Su cambio entre 2018 y 2024 no es significativo, aunque la prueba de estabilidad en los cuatro años rechaza por el valor de 2020. Ambas primas:
+
+\begin{itemize}
+  \item \textbf{son mayores en la parte baja de la distribución:} la de la seguridad social es de 25.4\% a 27.3\% en el cuantil 0.1 y de 8.7\% a 11.4\% en el cuantil 0.9; la del contrato, de 26.6\% a 40.0\% y de 11.2\% a 16.3\%, respectivamente;
+  \item \textbf{dependen del tipo de inserción:} la seguridad social se asocia con 17.2\% a 18.1\% más ingreso entre los subordinados, pero solo con 1.0\% a 5.3\% más entre los independientes (Cuadro~\ref{tab:grupos}).
+\end{itemize}
+
+\textbf{Tamaño de la empresa.} El ingreso crece con el tamaño de la empresa (Cuadro~\ref{tab:trabajo}). Frente a las de 2 a 5 personas:
+
+\begin{itemize}
+  \item trabajar solo, en una unidad de una persona, se asocia con 25.8\% a 28.9\% menos ingreso;
+  \item las empresas de 6 a 50 personas, con 12.2\% a 17.3\% más;
+  \item las de 51 a 250, con 20.3\% a 22.1\% más;
+  \item las de 251 o más, con 27.2\% a 30.5\% más.
+\end{itemize}
+
+El gradiente es estable en el tiempo. La categoría \textit{No sabe} aumentó de 4.1\% a 11.4\%, un cambio significativo, pero sin una lectura sustantiva.
+
+\input{cuadros/cap3_trabajo}
+
+\textbf{Ocupación.} Frente a las actividades elementales y de apoyo, el ingreso típico es mayor en casi todas las divisiones ocupacionales:
+
+\begin{itemize}
+  \item funcionarios, directores y jefes: 62.4\% a 79.2\% mayor;
+  \item profesionistas y técnicos: 27.6\% a 34.7\% mayor;
+  \item el resto de las ocupaciones no agropecuarias: de 5.5\% a 15.7\% mayor;
+  \item ocupaciones agropecuarias: 15.4\% a 26.0\% menor.
+\end{itemize}
+
+Las primas de las tres ocupaciones mejor pagadas cayeron de manera significativa entre 2018 y 2024: 14.0~pp la de funcionarios y directivos, 7.1 la de profesionistas y técnicos y 6.3 la de auxiliares administrativos.
+
+\textbf{Sector.} Frente al comercio, los sectores con mayor ingreso son minería y energía (20.9\% a 31.8\% más), otros servicios (16.2\% a 23.0\%), gobierno (9.4\% a 28.3\%) y transporte (10.5\% a 18.8\%). Las manufacturas (2.7\% a 5.5\% menos) y el sector agropecuario (9.2\% a 13.2\% menos) están por debajo. Dos cambios destacan:
+
+\begin{itemize}
+  \item \textbf{Sector público:} las primas del gobierno y de educación y salud cayeron 11.2 y 7.6~pp, respectivamente.
+  \item \textbf{Pandemia:} en 2020, la prima de alojamiento, alimentos y esparcimiento casi desapareció (0.4\%) y la de construcción bajó a 5.5\%; ambas se recuperaron en 2022.
+\end{itemize}
+
+\textbf{Dos o más trabajos.} Tener más de un trabajo se asocia con una diferencia pequeña, de $-1.1\%$ a 4.2\%, que no es significativa en 2018 ni en 2020.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 3 y 9.3.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Características personales y del hogar}\label{sec:hogar}
+
+\textbf{Lengua indígena y autoadscripción.} Hablar una lengua indígena se asocia con un ingreso 14.1\% a 19.3\% menor, con la misma escolaridad, ocupación y lugar de residencia. La autoadscripción indígena agrega una diferencia menor, de 3.5\% a 4.9\%. La brecha por lengua no cambió de manera significativa entre 2018 y 2024 ($-2.3$~pp). Es mucho mayor entre los independientes (20.7\% a 24.8\%) que entre los subordinados (5.8\% a 11.3\%).
+
+\textbf{Alfabetismo.} Quien no sabe leer ni escribir tiene un ingreso 12.8\% a 18.5\% menor que quien sí sabe, con el mismo nivel educativo formal. La diferencia creció 5.7~pp, pero el cambio no es significativo tras la corrección de Holm.
+
+\textbf{Estado conyugal y parentesco.} Las personas casadas, en unión libre, separadas o viudas tienen un ingreso 2.8\% a 7.8\% mayor que las solteras. Respecto a quien encabeza el hogar, el ingreso es menor en:
+
+\begin{itemize}
+  \item 8.3\% a 10.8\% para el cónyuge o la pareja;
+  \item 13.4\% a 15.9\% para los hijos e hijas;
+  \item 12.9\% a 14.6\% para otros parientes.
+\end{itemize}
+
+Como la jefatura la declaran los propios integrantes del hogar, esta diferencia puede reflejar en parte que se reconoce como jefe o jefa a quien más aporta.
+
+\textbf{Estrato socioeconómico.} El INEGI asigna el estrato a la unidad primaria de muestreo, el conjunto de viviendas donde vive la persona, con indicadores del censo sobre sus habitantes y sus viviendas \parencite{inegi_diseno2024}. Es una característica de la zona, no del ingreso del hogar. Frente al estrato bajo, el ingreso típico es mayor en:
+
+\begin{itemize}
+  \item 29.0\% a 40.8\% en las zonas de estrato alto;
+  \item 9.2\% a 21.3\% en las de estrato medio alto;
+  \item 7.2\% a 15.6\% en las de estrato medio bajo.
+\end{itemize}
+
+Las tres diferencias se redujeron entre 2018 y 2024, entre 8.4 y 12.1~pp.
+
+\textbf{Composición del hogar.} Cada menor de edad adicional se asocia con hasta 1.5\% menos ingreso, y cada persona adicional de 65 años o más, con 0.8\% a 2.8\% menos. El número total de integrantes no importa.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 3 y 9.2.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Territorio}\label{sec:territorio}
+
+La tercera hipótesis plantea que las características de la región de residencia ayudan a explicar el ingreso laboral. La analizo en tres niveles: las regiones y los tamaños de localidad, las capas de la brecha territorial y las entidades federativas. En los tres, los ingresos son nominales y no se ajustan por costo de vida.
+
+\subsection{Región y tamaño de localidad}\label{sec:region}
+
+\textbf{Efectos principales.} Frente a la región Centro, y promediando sobre los tamaños de localidad (Cuadro~\ref{tab:efectos}):
+
+\begin{itemize}
+  \item el Norte pasó de 9.7\% más en 2018 a 20.3\% más en 2024;
+  \item el Centro Norte, de 4.7\% a 9.6\% más;
+  \item el Sur, de 14.9\% a 8.2\% menos.
+\end{itemize}
+
+El tamaño de localidad, en cambio, importa poco en M5. Las localidades rurales tienen un ingreso de 2.3\% a 5.8\% menor que las de 100 mil habitantes o más, salvo en 2020 (6.2\% mayor) y en 2022 (sin diferencia significativa). La razón es que M5 controla la ocupación y el sector, y gran parte de la desventaja rural pasa por ellos (sección~\ref{sec:capas}).
+
+\textbf{Región y localidad juntas.} La interacción región $\times$ localidad permite estimar cada combinación frente a las localidades de 100 mil habitantes o más del Centro (Figura~\ref{fig:estratos}).
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Ingreso por combinación de región y tamaño de localidad}
+  \label{fig:estratos}
+  \includegraphics[width=\textwidth]{cap3_estratos}
+  \fuentefigura[Diferencia porcentual frente a Centro con 100,000 habitantes o más, según el modelo final. Cada celda indica el número de personas; ``ns'' marca las celdas cuyo intervalo de confianza de 95\% incluye el cero. Pesos nominales, sin ajuste por costo de vida.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{16}.}
+\end{figure}
+
+La figura muestra tres patrones:
+
+\begin{itemize}
+  \item \textbf{La división norte--sur domina.} Desde 2020, todas las celdas del Norte y del Centro Norte están por encima de la referencia. Las del Sur están por debajo en los cuatro años.
+  \item \textbf{La desventaja rural depende de la región.} En el Sur, la desventaja crece al pasar de las ciudades a las localidades pequeñas: en 2024 pasa de 5.3\% a 6.0\% menos en las ciudades a 21.0\% menos en las localidades rurales. En el Norte ocurre lo contrario: entre personas con el mismo tipo de trabajo, las localidades rurales del Norte superan a las ciudades grandes del Centro en 13.4\% a 33.8\%.
+  \item \textbf{Seis celdas cambiaron de manera significativa entre 2018 y 2024.} Cinco mejoraron frente a la referencia: las ciudades grandes del Norte (+9.7~pp) y del Centro Norte (+6.4), las localidades semiurbanas del Norte (+12.8), las urbanas medias del Sur (+11.8) y las rurales del Sur (+5.0). Las rurales del Centro empeoraron ($-6.3$~pp).
+\end{itemize}
+
+\subsection{Capas de la brecha territorial}\label{sec:capas}
+
+M5 compara personas con el mismo tipo de trabajo. Pero la desigualdad entre regiones también incluye que, por ejemplo, el Sur rural tiene otra estructura ocupacional. Para separar ambas partes comparo tres capas de la brecha de cada combinación frente a las ciudades grandes del Centro (Cuadro~\ref{tab:capas}):
+
+\begin{enumerate}
+  \item \textbf{Bruta:} la diferencia de medias de $\ln(1+y)$, sin controles.
+  \item \textbf{M3:} con las características individuales, laborales y del hogar, pero sin ocupación ni sector.
+  \item \textbf{M5:} el modelo final.
+\end{enumerate}
+
+La diferencia entre la capa bruta y M3 es la parte asociada con las características de las personas, como la escolaridad, la edad o la inserción laboral. La diferencia entre M3 y M5 es la que pasa por la ocupación y el sector. M5 es la brecha que queda entre personas con el mismo tipo de trabajo.
+
+\input{cuadros/cap3_capas}
+
+El Cuadro~\ref{tab:capas} muestra cuatro resultados:
+
+\begin{itemize}
+  \item \textbf{Sur rural:} la brecha bruta es enorme: 74.7\% menos en 2018 y 67.6\% menos en 2024. Con M3 baja a 33.2\% y 28.7\%, y con M5 a 26.1\% y 21.0\%. En escala logarítmica, alrededor de 70\% de la brecha bruta corresponde a diferencias en las características de las personas, de 7\% a 9\% a la ocupación y el sector, y cerca de una quinta parte persiste entre personas con el mismo tipo de trabajo.
+  \item \textbf{El mismo patrón en las zonas rezagadas:} en las demás celdas del Sur y en las localidades rurales y semiurbanas del Centro, las brechas brutas son grandes y se explican sobre todo por las características de las personas.
+  \item \textbf{Norte urbano:} la ventaja de las ciudades grandes del Norte, de 12.0\% en 2018 y 23.7\% en 2024, se mantiene con los controles: 5.3\% y 15.0\% en M5. En 2024, dos tercios de la ventaja en logaritmos persisten entre personas comparables, así que no es solo un efecto de composición.
+  \item \textbf{Cambios de signo:} en 2024, las localidades rurales del Norte tienen una brecha bruta de 24.1\% menos, pero una ventaja de 17.2\% en M5; las del Centro Norte pasan de 40.6\% menos a 3.4\% más. Quienes viven ahí ganan menos en promedio por sus características. Frente a personas iguales en las ciudades grandes del Centro, en cambio, ganan más.
+\end{itemize}
+
+En suma, la mayor parte de la desigualdad bruta entre territorios se debe a quién vive en cada lugar: su escolaridad, su inserción laboral y sus demás características. Aun así, entre personas comparables persiste una brecha territorial: alrededor de 20\% de desventaja en el Sur rural y 15\% de ventaja en las ciudades grandes del Norte en 2024, en pesos nominales.
+
+\subsection{Entidades federativas}\label{sec:entidades}
+
+Con la entidad federativa en lugar de la región (M5 con entidad), cada efecto compara a las personas de la muestra si vivieran en una entidad frente a si vivieran en la Ciudad de México (Figura~\ref{fig:entidades}).
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Efectos de las entidades federativas frente a la Ciudad de México, 2018 y 2024}
+  \label{fig:entidades}
+  \includegraphics[width=0.78\textwidth]{cap3_entidades}
+  \fuentefigura[Modelo final con entidad en lugar de región. Diferencias porcentuales con intervalos de confianza de 95\%, ordenadas según el efecto de 2024.]{elaboración propia con datos de la ENIGH 2018 y 2024 (INEGI); \nb{16}.}
+\end{figure}
+
+\textbf{El ordenamiento reproduce la división norte--sur.} En 2024, los ingresos más bajos están en Guerrero (27.5\% menos), Chiapas (24.9\%), Tlaxcala (21.0\%) y Oaxaca (20.8\%). Los más altos, en Baja California (39.4\% más), Baja California Sur (27.1\%), Colima (17.4\%) y Chihuahua (16.0\%). Hay matices: Tlaxcala, Puebla e Hidalgo, del Centro, y Zacatecas, del Centro Norte, están entre las entidades con menor ingreso, y Quintana Roo, del Sur, supera a la Ciudad de México en 2024 (5.8\%). Como mostré en la sección~\ref{sec:alternativos}, la contracción bayesiana empírica apenas modifica estos efectos: son precisos y no reflejan ruido muestral.
+
+\textbf{Trece entidades cambiaron, todas en la misma dirección.} Entre 2018 y 2024, 13 de las 31 entidades cambiaron de manera significativa frente a la Ciudad de México, y todas mejoraron su posición. Los mayores cambios son los de Baja California (24.9~pp), Colima (20.9), Chihuahua (14.9) y Baja California Sur (14.8). También mejoraron Tamaulipas, Aguascalientes, Veracruz, Guerrero, Coahuila, Tabasco, Quintana Roo, Yucatán y Guanajuato, entre 7.8 y 13.1~pp. Ninguna se alejó. Como la comparación es relativa, no distingue si esas entidades mejoraron o si la Ciudad de México perdió posición. Coincide, en todo caso, con la pérdida relativa de la región Centro que describo en la sección~\ref{sec:cambios}.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 7, 7.1 y 7.2.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Cambios entre 2018 y 2024}\label{sec:cambios}
+
+La cuarta hipótesis plantea que la importancia relativa de los determinantes del ingreso cambió entre los levantamientos. De los 61 efectos del modelo final, 16 cambiaron de manera significativa entre 2018 y 2024 tras la corrección de Holm (Cuadro~\ref{tab:cambios}). Los 16 conservan la dirección del cambio con el estimador de Huber, con la regresión cuantílica en los cuantiles 0.1, 0.5 y 0.9 y en la escala de Box--Cox, donde 15 de ellos también son significativos. La Figura~\ref{fig:trayectorias} muestra la trayectoria de los efectos principales en los cuatro años.
+
+\begin{figure}[htbp]
+  \centering
+  \caption{Trayectoria de efectos promedio clave del modelo final, 2018--2024}
+  \label{fig:trayectorias}
+  \includegraphics[width=\textwidth]{cap3_trayectorias}
+  \fuentefigura[Diferencias porcentuales frente a la referencia de cada variable, con intervalos de confianza de 95\% agrupados por hogar. Cada panel tiene su propia escala.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{16}.}
+\end{figure}
+
+\input{cuadros/cap3_cambios}
+
+Los cambios significativos forman tres movimientos:
+
+\begin{enumerate}
+  \item \textbf{Compresión en la parte alta.} Perdieron ventaja relativa las características asociadas con los ingresos más altos:
+  \begin{itemize}
+    \item la Licenciatura ($-12.9$~pp) y el Posgrado ($-29.8$~pp);
+    \item las ocupaciones de funcionarios y directivos ($-14.0$~pp), profesionistas y técnicos ($-7.1$) y auxiliares administrativos ($-6.3$);
+    \item los sectores de gobierno ($-11.2$~pp) y de educación y salud ($-7.6$);
+    \item los estratos socioeconómicos más altos (de $-8.4$ a $-12.1$~pp).
+  \end{itemize}
+  \item \textbf{Reconfiguración territorial.} El Norte (+10.7~pp), el Centro Norte (+4.9) y el Sur (+6.7) mejoraron frente al Centro. La ventaja del Norte se duplicó y la desventaja del Sur se redujo casi a la mitad. Como las tres regiones se miden frente al Centro, su movimiento común indica que el Centro perdió posición relativa, como la Ciudad de México frente a 13 entidades. Al mismo tiempo, la desventaja rural creció de 2.3\% a 5.8\% ($-3.5$~pp).
+  \item \textbf{Reducción moderada de la brecha de género:} 3.1~pp en total, en todos los tamaños de localidad y en todas las regiones salvo el Sur (sección~\ref{sec:genero}).
+\end{enumerate}
+
+El cambio restante, el de la categoría \textit{No sabe} del tamaño de la empresa, no tiene una lectura sustantiva.
+
+\textbf{Lo que no cambió.} Las primas de la seguridad social, el contrato y la inserción laboral, el gradiente por tamaño de la empresa, las brechas por lengua indígena y autoadscripción y las diferencias por estado conyugal, parentesco y composición del hogar se mantuvieron entre 2018 y 2024. La forma de los perfiles de edad y de horas también fue muy parecida en los cuatro años.
+
+\textbf{El caso de 2020.} La prueba de estabilidad en los cuatro años rechaza en 26 de los 61 efectos, más de los 16 que cambian entre 2018 y 2024. La diferencia se debe sobre todo a 2020. Ese año aumentaron la prima del contrato (25.2\%) y la del trabajo subordinado con contrato (37.8\%), y las localidades rurales pasaron a tener un ingreso 6.2\% mayor que las ciudades grandes. En cambio, cayeron las primas de alojamiento (0.4\%) y construcción (5.5\%). La pandemia cambió quién tenía ingresos laborales, así que estos picos reflejan probablemente quién conservó su trabajo más que un cambio en lo que se paga. Por eso el contraste principal es 2018--2024.
+
+El modelo describe estos cambios, pero no identifica sus causas. En el capítulo~4 discuto explicaciones posibles.
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, secciones 8 y 8.1; robustez de los cambios en la sección 9.
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Robustez y sensibilidad}\label{sec:robustez}
+
+Esta sección responde cuatro preguntas sobre los resultados anteriores, sin cambiar el modelo final:
+
+\begin{enumerate}
+  \item ¿Dependen de mezclar a subordinados e independientes en una sola ecuación?
+  \item ¿Dependen de las colas de la distribución?
+  \item ¿Dependen de la escala logarítmica?
+  \item ¿Dependen de no usar los factores de expansión?
+\end{enumerate}
+
+Antes de ejecutar los cálculos fijé las reglas para leerlos, de modo que el resultado no influyera en la conclusión:
+
+\begin{itemize}
+  \item \textbf{Colas:} un efecto es robusto si con Huber y con la mediana tiene el mismo signo que con MCO y cae dentro de su intervalo de confianza de 95\%. Si no, reporto el rango entre la mediana y MCO como incertidumbre de especificación.
+  \item \textbf{Escala:} una conclusión es robusta si el signo del efecto y la dirección del cambio entre 2018 y 2024 coinciden en logaritmo y en Box--Cox con $\lambda = 0.25$. Señalo las diferencias mayores a 3~pp.
+  \item \textbf{Grupos:} la regla se describe en la sección~\ref{sec:rob_grupos}.
+\end{itemize}
+
+El Cuadro~\ref{tab:robustez} resume los efectos principales de 2024 con todas las variantes.
+
+\input{cuadros/cap3_robustez_2024}
+
+\subsection{Subordinados e independientes}\label{sec:rob_grupos}
+
+\textbf{¿La escala depende de mezclar los dos grupos?} El perfil de Box--Cox conjunto dio $\hat\lambda$ de 0.22 a 0.25 (sección~\ref{sec:escala_log}). Como la desviación residual de los independientes casi duplica la de los subordinados, sospeché que esa $\hat\lambda$ podía deberse a mezclar dos poblaciones. Antes de estimar el perfil por grupo fijé tres escenarios:
+
+\begin{itemize}
+  \item \textbf{Escenario 1:} si $\hat\lambda$ es menor o igual a 0.10 en los subordinados y mayor a 0.10 en los independientes, la $\hat\lambda$ conjunta proviene de mezclar los grupos.
+  \item \textbf{Escenario 2:} si ambos grupos tienen $\hat\lambda$ de 0.15 o más, el costo del logaritmo es general.
+  \item \textbf{Intermedio:} cualquier otro resultado, que reportaría sin forzar una conclusión.
+\end{itemize}
+
+El resultado fue intermedio, y en la dirección opuesta a la que sospechaba. Entre los subordinados y los independientes, respectivamente:
+
+\begin{itemize}
+  \item $\hat\lambda$ va de 0.25 a 0.28 y de 0.10 a 0.12;
+  \item el logaritmo captura de 81\% a 88\% y de 98\% a 99\% de la ganancia de transformar;
+  \item la asimetría de los residuos en logaritmo va de $-1.15$ a $-1.28$ y de $-0.58$ a $-0.66$.
+\end{itemize}
+
+Los independientes, pese a su mayor varianza, están muy cerca del logaritmo. El costo de esta escala se concentra en los subordinados, probablemente porque sus ingresos se agrupan más alrededor del centro y el logaritmo estira su cola baja. La $\hat\lambda$ conjunta, por lo tanto, no se explica por mezclar los grupos.
+
+\textbf{Ecuaciones separadas.} Estimé el modelo final sin los términos de subordinación, por año y por grupo (Cuadro~\ref{tab:grupos}). Su $R^2$ va de 0.507 a 0.526 entre los subordinados y de 0.402 a 0.472 entre los independientes. Los efectos conjuntos promedian situaciones muy distintas:
+
+\begin{itemize}
+  \item \textbf{Brecha de género:} de 21.1\% a 23.9\% entre los subordinados y de 45.6\% a 49.8\% entre los independientes.
+  \item \textbf{Seguridad social:} de 17.2\% a 18.1\% más entre los subordinados y de 1.0\% a 5.3\% más entre los independientes.
+  \item \textbf{Lengua indígena:} de 5.8\% a 11.3\% menos entre los subordinados y de 20.7\% a 24.8\% menos entre los independientes.
+  \item \textbf{Ventaja del Norte:} de 6.5\% a 18.1\% entre los subordinados y de 19.1\% a 41.6\% entre los independientes.
+  \item \textbf{Escolaridad:} las primas de Licenciatura y Posgrado, en cambio, son parecidas en ambos grupos.
+\end{itemize}
+
+\input{cuadros/cap3_grupos}
+
+Los cambios significativos entre 2018 y 2024 son distintos en cada grupo:
+
+\begin{itemize}
+  \item \textbf{Subordinados:} se repiten casi todos los del modelo conjunto. La brecha de género se redujo 2.8~pp. Cayeron las primas de Licenciatura ($-11.4$~pp) y Posgrado ($-27.9$~pp), de las tres ocupaciones mejor pagadas, de los sectores de gobierno y de educación y salud y de los estratos altos. El Norte (+9.8~pp), el Centro Norte (+5.3) y el Sur (+5.4) mejoraron frente al Centro, y la desventaja rural creció ($-4.4$~pp).
+  \item \textbf{Independientes:} solo es significativa la reducción de la desventaja del Sur (+10.6~pp). Con menos observaciones y una varianza mayor, los demás cambios no alcanzan significancia.
+\end{itemize}
+
+\textbf{Personas sin trabajo principal.} Entre 3.5\% y 4.9\% de la muestra tiene ingreso laboral pero no reporta un trabajo principal, así que solo está en el modelo conjunto. Su ingreso mediano es de 2,935 a 3,913 pesos trimestrales, contra 14,902 a 24,858 del resto, y entre 57\% y 61\% son mujeres.
+
+\subsection{Colas de la distribución}\label{sec:rob_colas}
+
+Estimé el modelo final con el estimador de Huber y con la regresión cuantílica en los cuantiles 0.1, 0.5 y 0.9 (sección~\ref{sec:alternativos}). Los tres estimadores son lineales en los coeficientes, así que los efectos promedio se calculan con los mismos escenarios contrafactuales. Huber da un peso menor que uno a cerca de 24\% de las observaciones.
+
+Con la regla fijada, entre 30 y 35 de los 61 efectos de cada año son robustos a las colas. Que un efecto no lo sea no significa que esté mal estimado, sino que difiere a lo largo de la distribución:
+
+\begin{itemize}
+  \item \textbf{Brecha de género:} su magnitud no es robusta, pero su reducción sí (sección~\ref{sec:genero}).
+  \item \textbf{Escolaridad:} las primas crecen de la parte baja a la alta de la distribución, y su caída entre 2018 y 2024 aparece en todos los cuantiles.
+  \item \textbf{Seguridad social, contrato e inserción laboral:} sus primas son mucho mayores en la parte baja (sección~\ref{sec:trabajo}).
+  \item \textbf{Regiones:} el Norte y el Sur conservan el signo con los cinco estimadores en los cuatro años; el Centro Norte también, salvo en el cuantil 0.1 de 2018 ($-1.8\%$). Los tres contrastes regionales cumplen la regla en dos o tres de los cuatro años.
+\end{itemize}
+
+Una limitación: los errores estándar de Huber y de la regresión cuantílica no están agrupados por hogar. Un \textit{bootstrap} por hogares los corregiría, pero no lo realicé por su costo de cómputo: solo estos dos estimadores tardan media hora (sección~\ref{sec:computo}).
+
+\subsection{Escala logarítmica frente a Box--Cox}\label{sec:rob_escala}
+
+Estimé el modelo final con la variable dependiente $(y^{0.25} - 1)/0.25$, con la misma $\lambda$ en los cuatro años para conservar la comparabilidad. Para que los efectos fueran comparables con los del logaritmo, los calculé como la diferencia porcentual en la media geométrica del ingreso predicho, con errores por el método delta. Antes verifiqué el cálculo de tres formas:
+
+\begin{itemize}
+  \item con $\lambda = 0$ reproduce el efecto lineal del logaritmo, con una diferencia máxima de $5.6 \times 10^{-17}$;
+  \item usar $\ln y$ en lugar de $\ln(1+y)$ cambia los efectos a lo sumo 0.04~pp;
+  \item como máximo 22 casos tienen un ingreso predicho no positivo y quedan fuera del cálculo.
+\end{itemize}
+
+Los resultados casi no cambian con la escala:
+
+\begin{itemize}
+  \item \textbf{Coincidencia general:} 57 de los 61 efectos conservan el signo y la dirección del cambio entre 2018 y 2024. Los cambios significativos son 16 en logaritmo y 15 en Box--Cox; solo pierde significancia el de la categoría \textit{No sabe} del tamaño de la empresa.
+  \item \textbf{Primas educativas:} son mayores en Box--Cox. La del Posgrado es de 119.0\% en 2018 y de 82.2\% en 2024, frente a 97.7\% y 68.0\% en logaritmo. Su caída es igual o mayor.
+  \item \textbf{Excepciones:} el trabajo subordinado sin contrato frente al independiente cambia de signo (3.6\% en logaritmo y $-5.3\%$ en Box--Cox en 2024), así que no lo interpreto. Otros tres efectos invierten la dirección de cambios menores a 1.5~pp.
+  \item \textbf{Magnitudes:} 18 efectos difieren en más de 3~pp en algún año, sin cambiar la conclusión.
+\end{itemize}
+
+\subsection{Ponderadores y diseño muestral}\label{sec:rob_ponderacion}
+
+Hasta aquí, los efectos promedian sobre la muestra sin factores de expansión, con errores agrupados por hogar. Probé dos alternativas:
+
+\begin{itemize}
+  \item \textbf{E1, medias ponderadas:} los mismos coeficientes de MCO, pero con escenarios promediados con el factor de expansión. Es el efecto promedio para la población con ingreso laboral.
+  \item \textbf{E2, mínimos cuadrados ponderados:} el modelo estimado con el factor de expansión como peso y con errores agrupados por unidad primaria de muestreo (UPM).
+\end{itemize}
+
+Los resultados fueron:
+
+\begin{itemize}
+  \item \textbf{E1 casi no mueve los efectos:} la diferencia media es de 0.2~pp. La excepción es la brecha de género, que es entre 1.8 y 3.1~pp menor con ponderación: 24.9\% frente a 28.0\% en 2024.
+  \item \textbf{E2 los mueve más:} la diferencia media es de 1.7~pp. La prima del Posgrado sube a 106.8\% en 2018, frente a 97.7\%, y la de la seguridad social baja a 11.9\%--13.8\%, frente a 15.0\%--16.2\%. Según \textcite{solon2015}, una diferencia así entre el estimador ponderado y el no ponderado indica que los efectos varían entre grupos de población de una forma que el modelo no captura. No indica que uno de los dos sea el correcto.
+  \item \textbf{Los errores por UPM son apenas mayores que por hogar:} la mediana de la razón entre ambos es de 1.02 a 1.04, con un máximo de 1.37 a 1.47. La inferencia agrupada por hogar es razonable.
+\end{itemize}
+
+\begin{implementacion}
+  \textbf{Implementación:} \nb{16}, sección 9 (subsecciones 9.1 a 9.5).
+\end{implementacion}
+
+% ---------------------------------------------------------------------------
+\section{Síntesis del capítulo}\label{sec:sintesis3}
+
+\textbf{Resultados que resisten todas las pruebas:}
+
+\begin{itemize}
+  \item la asociación positiva de la escolaridad con el ingreso, creciente con el nivel, y la caída de las primas de la educación superior entre 2018 y 2024;
+  \item una brecha de género de al menos 20\% entre personas comparables, que se redujo alrededor de 3~pp en todas las regiones salvo el Sur;
+  \item la división norte--sur: la ventaja del Norte se amplió y la desventaja del Sur se redujo frente al Centro;
+  \item el aumento de la desventaja rural;
+  \item la estabilidad de las primas de seguridad social y de contrato.
+\end{itemize}
+
+\textbf{Resultados cuya magnitud depende del estimador, la escala o el grupo:}
+
+\begin{itemize}
+  \item la brecha de género: de 21\% a 28\% en 2024 según el estimador, y de 21\% entre subordinados a 46\% entre independientes;
+  \item las primas educativas, mayores en Box--Cox y en la parte alta de la distribución;
+  \item las primas de seguridad social, contrato e inserción laboral, mucho mayores en la parte baja;
+  \item la comparación entre el trabajo subordinado sin contrato y el independiente, que no debe interpretarse.
+\end{itemize}
+
+\textbf{En el territorio,} la mayor parte de la brecha bruta se debe a las características de quienes viven en cada lugar. Aun así, alrededor de una quinta parte de la desventaja del Sur rural y dos tercios de la ventaja de las ciudades grandes del Norte persisten entre personas comparables.
+
+En el capítulo~4 retomo estos resultados para responder las cuatro hipótesis y discutir sus limitaciones.

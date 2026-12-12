@@ -1,0 +1,268 @@
+% ===========================================================================
+% Apéndices
+% Fuente del texto: tesis/borrador/05_apendices.md
+% Los cuadros con datos se generan desde outputs/ (cuadros_apendices.py).
+% ===========================================================================
+
+% ---------------------------------------------------------------------------
+\chapter{Reproducibilidad}\label{ap:reproducibilidad}
+
+En este apéndice describo cómo reproducir el análisis: dónde está el código, de dónde provienen los datos, en qué entorno se ejecutó, en qué orden se corren los notebooks y qué reglas siguen.
+
+\textbf{Repositorio.} Todo el código, la documentación metodológica y las bitácoras de revisión están en un repositorio público de GitHub, con licencia MIT. La versión que corresponde a esta tesina es la etiqueta \texttt{\repotag}.\footnote{Repositorio: \href{\repourl/tree/\repotag}{\nolinkurl{github.com/FernandoRossell/inegi-income-modeling}}, versión \texttt{\repotag}.} El repositorio se organiza en seis carpetas:
+
+\begin{itemize}
+  \item \texttt{notebooks/}: los notebooks del análisis (Apéndice~\ref{ap:notebooks});
+  \item \texttt{outputs/}: las tablas que exporta cada notebook de modelado, con un manifiesto de ejecución;
+  \item \texttt{reports/}: las bitácoras de revisión, los reportes metodológicos y las figuras;
+  \item \texttt{docs/}: el planteamiento, los metadatos de la ENIGH y tablas auxiliares;
+  \item \texttt{tesis/}: los borradores en Markdown y el proyecto LaTeX de este documento;
+  \item \texttt{data/}: los datos locales, que no se versionan por su tamaño.
+\end{itemize}
+
+La carpeta \texttt{src/} conserva código de ejecuciones anteriores; los notebooks activos no dependen de él.
+
+\textbf{Datos.} Los microdatos de la ENIGH son públicos y se descargan del sitio del INEGI \parencite{inegi_enigh2018,inegi_enigh2020,inegi_enigh2022,inegi_enigh2024}. Los archivos originales se colocan sin modificar en \texttt{data/raw/EINGH/<año>/}. Las tablas intermedias y las bases de modelado se regeneran con los notebooks.
+
+\textbf{Entorno.} Los notebooks se ejecutaron con Python 3.11.3, pandas 3.0.6, NumPy 2.4.6, statsmodels 0.15.0, SciPy 1.17.1 y scikit-learn 1.9.1. La sección~\ref{sec:computo} describe el equipo y los tiempos de ejecución.
+
+\textbf{Orden de ejecución.} El Cuadro~\ref{tab:ejecucion} muestra la secuencia que reproduce los resultados de la tesina. Cada paso lee lo que exporta el anterior.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Orden de ejecución de los notebooks que reproducen los resultados}
+    \label{tab:ejecucion}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}r >{\raggedright\arraybackslash}p{1.9cm} L >{\raggedright\arraybackslash}p{4.6cm}@{}}
+      \toprule
+      Paso & Notebooks & Qué produce & Dónde lo guarda \\
+      \midrule
+      1 & \nbnum{02} y \nbnum{03} & Tablas de los cuatro años con tipos corregidos, geografía y categorías decodificadas & \nolinkurl{data/interim/revision_3/} \\
+      2 & \nbnum{04} y \nbnum{05} & Validación de llaves y cardinalidades; bases de personas y de hogares & \nolinkurl{data/interim/revision_4/} \\
+      3 & \nbnum{09} & Índice de Gini y brechas descriptivas & \nolinkurl{reports/figures_documentacion/} \\
+      4 & \nbnum{12}, una vez por año & Base de determinantes de cada levantamiento & \nolinkurl{data/processed/determinantes_}\texttt{<año>/} \\
+      5 & \nbnum{13} & Diagnóstico de regresión con 2024 & \nolinkurl{reports/tables/regresion_diagnostico/} \\
+      6 & \nbnum{14} & Modelo común y comparación temporal & \nolinkurl{outputs/comparacion_temporal_determinantes/} \\
+      7 & \nbnum{15} & Escalera de especificaciones, supuestos y bases de modelado & \nolinkurl{outputs/especificacion_validacion_fuera_muestra/} \\
+      8 & \nbnum{16} & Modelo final, efectos promedio y robustez & \nolinkurl{outputs/interpretacion_modelo_final/} \\
+      9 & \nbnum{17} & Figuras y cuadros de la tesina & \nolinkurl{tesis/latex/figuras/} \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro{elaboración propia.}
+  \end{threeparttable}
+\end{table}
+
+\textbf{Reglas de los notebooks.} Todos los notebooks siguen las mismas reglas, fijadas en el archivo \repo{AGENTS.md} del repositorio:
+
+\begin{itemize}
+  \item \textbf{Unidad declarada:} cada notebook declara al inicio su unidad de análisis.
+  \item \textbf{Código visible:} todo el código sustantivo está en el propio notebook, sin módulos propios que oculten la preparación, el modelado o la exportación.
+  \item \textbf{Granularidad:} las tablas de distinta granularidad no se combinan sin validar la cardinalidad de la unión.
+  \item \textbf{Validaciones que detienen:} la ejecución se detiene si aparece un código no catalogado, una llave duplicada o una base incompleta.
+  \item \textbf{Exportación al final:} los resultados visibles provienen de la ejecución en curso, y la exportación es el último paso.
+  \item \textbf{Manifiestos:} los notebooks de modelado registran la fecha de ejecución, las versiones de las bibliotecas y el estado de revisión.
+  \item \textbf{Submuestra de prueba:} los notebooks \nbnum{15} y \nbnum{16} pueden ejecutarse con una fracción de los hogares para depurar el código. En ese modo la exportación queda bloqueada.
+  \item \textbf{Cortes transversales:} las selecciones exploratorias hechas con un año no se trasladan automáticamente a otro.
+\end{itemize}
+
+\textbf{Reproducibilidad comprobada.} El \nb{14} se ejecutó dos veces de principio a fin, y sus resultados fueron idénticos byte por byte (sección~\ref{sec:modelocomun}). Al cierre del trabajo, la cadena completa del \nb{05} al \nbnum{16} se ejecutará de nuevo con tiempos registrados, como prueba final.
+
+% ---------------------------------------------------------------------------
+\chapter{Los notebooks y su lugar en la tesina}\label{ap:notebooks}
+
+El Cuadro~\ref{tab:notebooks} resume qué hace cada notebook, su estado y en qué secciones de la tesina se usa. Los notebooks descriptivos y los descartados se conservan con su documentación, porque forman parte del recorrido que describo en los capítulos~\ref{cap:datos} y~\ref{cap:modelos}.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Notebooks del repositorio y secciones que los usan]{Notebooks del repositorio, su estado y las secciones de la tesina que los usan}
+    \label{tab:notebooks}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}l L l >{\raggedright\arraybackslash}p{2.9cm}@{}}
+      \toprule
+      Notebook & Qué hace & Estado & Secciones \\
+      \midrule
+      \nbnum{00} & Resumen de avances de las primeras revisiones & Auxiliar & -- \\
+      \nbnum{01} & Inventario y exploración de las variables de los cuatro años (revisión 1) & Antecedente & \ref{sec:revisiones} \\
+      \nbnum{02} & Corrección de tipos de datos y unión del catálogo geográfico (revisión 2) & Activo & \ref{sec:revisiones} y~\ref{sec:escala} \\
+      \nbnum{03} & Decodificación de las variables categóricas (revisión 3) & Activo & \ref{sec:revisiones} y~\ref{sec:catalogos} \\
+      \nbnum{04} & Llaves y cardinalidades entre tablas (revisión 4) & Activo & \ref{sec:estructura} y~\ref{sec:uniones} \\
+      \nbnum{05} & Bases de personas y de hogares & Activo & \ref{sec:revisiones} y~\ref{sec:retos} \\
+      \nbnum{06} & Tablero exploratorio & Descriptivo & \ref{sec:exploracion} \\
+      \nbnum{07} & Análisis regional de ingresos & Descriptivo & \ref{sec:exploracion} \\
+      \nbnum{08} & Calidad de las bases analíticas & Descriptivo & \ref{sec:faltantes} y~\ref{sec:discrepancias} \\
+      \nbnum{09} & Desigualdad territorial e índice de Gini & Descriptivo & \ref{sec:discrepancias} y~\ref{sec:exploracion} \\
+      \nbnum{10} & Deflactor común a pesos de 2024 & Descartado & \ref{sec:deflactor} \\
+      \nbnum{11} & Diseño muestral con réplicas \textit{jackknife} & Descartado & \ref{sec:diseno} \\
+      \nbnum{12} & Base de determinantes de cada año & Activo & \ref{sec:universo} \\
+      \nbnum{13} & Primer modelo de diagnóstico con 2024 & Activo & \ref{sec:diagnostico2024} \\
+      \nbnum{14} & Modelo común y comparación temporal & Activo & \ref{sec:modelocomun} \\
+      \nbnum{15} & Escalera de especificaciones, supuestos y estimadores alternativos & Activo & \ref{sec:limpieza} y \ref{sec:escalera} a~\ref{sec:alternativos} \\
+      \nbnum{16} & Modelo final, efectos promedio y robustez & Activo & \ref{sec:modelofinal} y capítulo~\ref{cap:resultados} \\
+      \nbnum{17} & Figuras y cuadros de la tesina & Activo & Todo el documento \\
+      \href{\repourl/blob/\repotag/notebooks/estabilidad_de_bases.ipynb}{\texttt{estabilidad\_de\_bases}} & Variables comparables entre años y faltantes & Auxiliar & \ref{sec:revisiones} \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[Activo: forma parte de la cadena que reproduce los resultados. Descriptivo: exploración previa al modelado. Descartado: intento excluido del alcance principal, documentado en el repositorio.]{elaboración propia.}
+  \end{threeparttable}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\chapter{Homologación de variables entre levantamientos}\label{ap:homologacion}
+
+Las variables categóricas se homologan \textbf{por código}, no por etiqueta, porque varias etiquetas de 2024 vienen alteradas en los archivos fuente (sección~\ref{sec:catalogos}). Cada código se cruza con su etiqueta esperada, y la ejecución se detiene si un código no tiene la etiqueta esperada o no está en el catálogo. Este apéndice documenta las reglas.
+
+\textbf{Escolaridad.} El Cuadro~\ref{tab:homol_escolaridad} muestra el cambio de 2024 en el catálogo del nivel educativo y la categoría homologada de cada código.
+
+\input{cuadros/ap_homol_escolaridad}
+
+\textbf{Demás variables.} El Cuadro~\ref{tab:homol_variables} resume cómo se construyó cada variable categórica del modelo final a partir de la ENIGH.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Construcción de las variables a partir de la ENIGH]{Construcción de las variables categóricas y del hogar a partir de la ENIGH}
+    \label{tab:homol_variables}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{2.4cm} L >{\raggedright\arraybackslash}p{2.3cm}@{}}
+      \toprule
+      Variable & Fuente & Construcción & Referencia \\
+      \midrule
+      Parentesco & \texttt{parentesco} (primer dígito) & 1 jefe(a); 2 cónyuge o pareja; 3 hijo(a); 4 y 5 sin parentesco o trabajo doméstico; 6 otro pariente & Jefe(a) \\
+      \addlinespace
+      Estado conyugal & \texttt{edo\_conyug} & 2018--2022: 1 unión libre; 2 casado; 3 y 4 separado o divorciado; 5 viudo; 6 soltero. 2024: 1 unión libre; 2 a 4 casado (civil, religioso o ambos); 5 y 6 separado o divorciado; 7 viudo; 8 soltero & Soltero(a) \\
+      \addlinespace
+      Autoadscripción indígena & \texttt{etnia} & 1 sí; 2 no & No \\
+      \addlinespace
+      Alfabetismo & \texttt{alfabetism} & Sí; no & Sí \\
+      \addlinespace
+      Tamaño de la empresa & \texttt{tam\_emp} del trabajo principal & 1 persona; 2 a 5; 6 a 10; 11 a 50; 51 a 250; 251 o más; no sabe; no aplica & 2 a 5 personas \\
+      \addlinespace
+      Estrato socioeconómico & \texttt{est\_socio} & 1 bajo; 2 medio bajo; 3 medio alto; 4 alto & Bajo \\
+      \addlinespace
+      División ocupacional & \texttt{sinco} del trabajo principal & Primer dígito: las nueve divisiones coinciden en el SINCO 2011 (2018) y el SINCO 2019 (2020 a 2024); el código 0980 es trabajo en el extranjero & Actividades elementales y de apoyo \\
+      \addlinespace
+      Sector de actividad & \texttt{scian} del trabajo principal & Dos primeros dígitos, agrupados en once grupos (Cuadro~\ref{tab:homol_scian}) & Comercio \\
+      \addlinespace
+      Tamaño de localidad & \texttt{tam\_loc} & Menos de 2,500; 2,500 a 14,999; 15,000 a 99,999; 100,000 habitantes o más & 100,000 o más \\
+      \addlinespace
+      Composición del hogar & \texttt{tot\_integ}, \texttt{menores}, \texttt{p65mas} & Integrantes, menores de edad y personas de 65 años o más del hogar; se valida que sean constantes dentro del hogar & Numéricas \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[Las variables del trabajo principal tienen la categoría \textit{No aplica} para quien no lo reporta.]{elaboración propia con la documentación de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+  \end{threeparttable}
+\end{table}
+
+\textbf{Años y grados de escolaridad.} La ENIGH registra el nivel y los grados aprobados, pero no el antecedente escolar. Para los años de escolaridad y el grado relativo al nivel adopté la convención del Cuadro~\ref{tab:homol_anios}. Los años son $S_i = b + \min(g_i, \bar g)$, y el grado relativo es $\min(g_i, \bar g) - g^c$, donde $g_i$ son los grados aprobados.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Convención para los años y el grado relativo de escolaridad]{Convención para los años y el grado relativo de escolaridad}
+    \label{tab:homol_anios}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}l rrr L@{}}
+      \toprule
+      Nivel & $b$ & $\bar g$ & $g^c$ & Nota \\
+      \midrule
+      Ninguno y preescolar & 0 & 0 & 0 & El preescolar no cuenta como escolaridad básica \\
+      Primaria & 0 & 6 & 6 & \\
+      Secundaria & 6 & 3 & 3 & \\
+      Preparatoria o bachillerato & 9 & 3 & 3 & \\
+      Normal & 12 & 5 & 4 & Supone normal de licenciatura; sobreestima en cohortes con normal básica \\
+      Técnica o comercial & 9 & 4 & 3 & Supone antecedente de secundaria \\
+      Licenciatura & 12 & 6 & 4 & \\
+      Especialidad (solo 2024) & 16 & 3 & 1 & \\
+      Maestría & 16 & 3 & 2 & \\
+      Doctorado & 18 & 6 & 3 & \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro[$b$: años previos al nivel; $\bar g$: tope de grados del nivel; $g^c$: grado típico de conclusión.]{elaboración propia; \nb{15}.}
+  \end{threeparttable}
+\end{table}
+
+\textbf{Sectores de actividad.} El Cuadro~\ref{tab:homol_scian} muestra cómo se agruparon los sectores del SCIAN para que fueran comparables entre sus versiones de 2013 y 2018.
+
+\input{cuadros/ap_homol_scian}
+
+\textbf{Frecuencias.} Los Cuadros~\ref{tab:frec_persona} y~\ref{tab:frec_trabajo} muestran cuántas personas hay en cada categoría homologada en cada año. Sirven para valorar la precisión de los efectos de las categorías pequeñas, como la Normal o el trabajo en el extranjero.
+
+\input{cuadros/ap_frec_persona}
+
+\input{cuadros/ap_frec_trabajo}
+
+% ---------------------------------------------------------------------------
+\chapter{Registro de decisiones}\label{ap:decisiones}
+
+Los Cuadros~\ref{tab:decisiones_datos} y~\ref{tab:decisiones_modelos} reúnen las decisiones metodológicas principales, la alternativa que descarté y la razón. Las secciones indicadas desarrollan cada una.
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Decisiones sobre los datos}
+    \label{tab:decisiones_datos}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{3.0cm} L >{\raggedright\arraybackslash}p{1.4cm}@{}}
+      \toprule
+      Decisión & Alternativa descartada & Razón & Sección \\
+      \midrule
+      Persona de 18 años o más con ingreso laboral positivo como unidad & El hogar & La pregunta es sobre personas; la participación queda como limitación & \ref{sec:revisiones} y~\ref{sec:universo} \\
+      \addlinespace
+      Agregar trabajos e ingresos a una fila por persona antes de unir & Unir las tablas directamente & Las uniones de uno a muchos duplican personas & \ref{sec:uniones} \\
+      \addlinespace
+      Homologar categorías por código & Homologar por etiqueta & Etiquetas alteradas y códigos que cambian de significado en 2024 & \ref{sec:catalogos} \\
+      \addlinespace
+      \textit{No aplica} para faltantes estructurales & Imputar o descartar & Quien no tiene trabajo principal no tiene contrato: no es un faltante & \ref{sec:faltantes} \\
+      \addlinespace
+      Ingreso nominal en el modelo & Deflactar con un factor común & Las diferencias de logaritmos no dependen de los precios; el factor no se validó para el ingreso individual & \ref{sec:deflactor} \\
+      \addlinespace
+      Errores agrupados por hogar; ponderadores como sensibilidad & Diseño completo con réplicas \textit{jackknife} & Las réplicas no son las oficiales y su validación quedó pendiente & \ref{sec:diseno} y~\ref{sec:rob_ponderacion} \\
+      \addlinespace
+      Región, tamaño de localidad y entidad & Municipio & De 34 a 40 hogares por municipio en la mediana & \ref{sec:escala} \\
+      \addlinespace
+      Regla de plausibilidad de una cola ($z > 8$) & Recortar las colas & Truncar según la variable dependiente sesga los coeficientes & \ref{sec:limpieza} \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro{elaboración propia; capítulo~\ref{cap:datos}.}
+  \end{threeparttable}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption{Decisiones sobre los modelos y su interpretación}
+    \label{tab:decisiones_modelos}
+    \footnotesize
+    \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.9cm} >{\raggedright\arraybackslash}p{3.0cm} L >{\raggedright\arraybackslash}p{1.4cm}@{}}
+      \toprule
+      Decisión & Alternativa descartada & Razón & Sección \\
+      \midrule
+      Logaritmo de $1+$ingreso & Pesos; transformación de Box--Cox óptima por año & $R^2$ de 0.067 en pesos y 0.457 en logaritmo; lectura porcentual comparable entre años & \ref{sec:diagnostico2024} y~\ref{sec:escala_log} \\
+      \addlinespace
+      Un modelo por año & Un modelo combinado & Los coeficientes cambian entre años ($\chi^2_{69} = 1{,}566.8$) & \ref{sec:modelocomun} \\
+      \addlinespace
+      Edad cuadrática y \textit{spline} de horas & Formas lineales & Los suavizados muestran perfiles curvos; es la mayor ganancia fuera de muestra & \ref{sec:forma_funcional} \\
+      \addlinespace
+      Edad en lugar de experiencia potencial & Experiencia potencial & Ajuste igual; la edad no depende de años de escolaridad aproximados & \ref{sec:forma_funcional} \\
+      \addlinespace
+      Grado relativo al nivel & Años totales junto con los niveles & GVIF de 21 y una prima negativa para la licenciatura & \ref{sec:grado_relativo} \\
+      \addlinespace
+      Escolaridad leída en M3 & Escolaridad leída en M5 & La ocupación es en parte resultado de la escolaridad (mal control) & \ref{sec:m3m4} \\
+      \addlinespace
+      Interacciones que reducen el BIC y mejoran la validación cruzada en los cuatro años & Interacciones significativas & Con una muestra grande, casi toda interacción es significativa & \ref{sec:interacciones} \\
+      \addlinespace
+      Contraste conjunto de inserción laboral & Cambiar solo la subordinación & Crearía combinaciones imposibles, como un independiente con contrato & \ref{sec:modelofinal} \\
+      \addlinespace
+      Efectos promedio contrafactuales & Leer los coeficientes & Con interacciones, un coeficiente describe solo a la categoría de referencia & \ref{sec:modelofinal} \\
+      \addlinespace
+      Corrección de Holm por familia de contrastes & Valores $p$ sin corregir & Con decenas de contrastes, algunos serían significativos por azar & \ref{sec:modelofinal} \\
+      \addlinespace
+      Contracción bayesiana empírica de los efectos estatales & Modelo mixto con intercepto por entidad & El modelo mixto no convergió de forma confiable & \ref{sec:alternativos} \\
+      \addlinespace
+      Brecha de género por región y por localidad & Brecha por cada combinación & Las 16 combinaciones salen de 7 parámetros & \ref{sec:genero} \\
+      \bottomrule
+    \end{tabularx}
+    \fuentecuadro{elaboración propia; capítulos~\ref{cap:modelos} y~\ref{cap:resultados}.}
+  \end{threeparttable}
+\end{table}

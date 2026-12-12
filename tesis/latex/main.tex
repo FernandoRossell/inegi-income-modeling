@@ -1,0 +1,58 @@
+% ===========================================================================
+% Determinantes del ingreso laboral y evolución de la desigualdad regional
+% en México, ENIGH 2018–2024
+%
+% Compilación: pdfLaTeX + biber (latexmk lo hace solo con el latexmkrc).
+% ===========================================================================
+\documentclass[
+  paper=letter,
+  fontsize=12pt,
+  oneside,
+  DIV=12,
+  headings=normal,
+  chapterprefix=true,
+  numbers=noenddot,
+  listof=totoc,
+  bibliography=totoc,
+  toc=flat,
+]{scrbook}
+
+\input{preambulo}
+
+% --- Datos de la portada (completar) ---------------------------------------
+\newcommand{\titulotesis}{Determinantes del ingreso laboral y evolución de la desigualdad regional en México}
+\newcommand{\subtitulotesis}{Un análisis con la ENIGH 2018--2024}
+\newcommand{\autortesis}{Fernando Soto Rossell}
+\newcommand{\institucion}{[Institución]}
+\newcommand{\dependencia}{[Facultad o división]}
+\newcommand{\grado}{[Grado que se obtiene]}
+\newcommand{\asesora}{[Nombre de la asesora]}
+\newcommand{\lugarfecha}{[Ciudad], [mes] de 2027}
+
+\hypersetup{pdftitle={\titulotesis}, pdfauthor={\autortesis}}
+
+\begin{document}
+
+\frontmatter
+\input{portada}
+
+\include{capitulos/00_resumen}
+{\hypersetup{linkcolor=black}% índices en negro; los enlaces siguen activos
+ \tableofcontents
+ \listoftables
+ \listoffigures}
+
+\mainmatter
+\include{capitulos/00_introduccion}
+\include{capitulos/01_base_de_datos}
+\include{capitulos/02_modelos}
+\include{capitulos/03_resultados}
+\include{capitulos/04_conclusiones}
+
+\appendix
+\include{capitulos/05_apendices}
+
+\backmatter
+\printbibliography[heading=bibintoc, title={Referencias}]
+
+\end{document}

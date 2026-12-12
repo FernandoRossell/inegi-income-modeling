@@ -1,0 +1,30 @@
+\begin{table}[htbp]
+  \centering
+  \begin{threeparttable}
+    \caption[Perfil de Box--Cox]{Perfil de Box--Cox: distancia de cada escala a la transformación óptima}
+    \label{tab:boxcox}
+    \begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.2cm} rrrr@{}}
+      \toprule
+       & 2018 & 2020 & 2022 & 2024 \\
+      \midrule
+      \multicolumn{5}{@{}l}{\textit{Valor óptimo de $\lambda$}} \\
+      \quad Sin regresores & 0.25 & 0.25 & 0.26 & 0.30 \\
+      \quad Condicional a M4 & 0.22 & 0.22 & 0.22 & 0.25 \\
+      \addlinespace
+      \multicolumn{5}{@{}l}{\textit{Pérdida de log-verosimilitud frente al óptimo}} \\
+      \quad Logaritmo ($\lambda=0$) & $-$12,789 & $-$14,864 & $-$14,952 & $-$17,831 \\
+      \quad Raíz cuadrada ($\lambda=0.5$) & $-$20,196 & $-$23,958 & $-$23,601 & $-$16,574 \\
+      \quad Nivel ($\lambda=1$) & $-$165,789 & $-$230,935 & $-$201,822 & $-$155,260 \\
+      \addlinespace
+      Ganancia de transformar que captura el logaritmo (\%) & 92.3 & 93.6 & 92.6 & 88.5 \\
+      \addlinespace
+      \multicolumn{5}{@{}l}{\textit{Asimetría de los residuos}} \\
+      \quad Logaritmo & $-$0.82 & $-$0.80 & $-$0.82 & $-$0.91 \\
+      \quad $\lambda$ óptimo & 0.46 & 0.49 & 0.59 & 0.60 \\
+      \quad Raíz cuadrada & 4.53 & 6.03 & 5.20 & 3.68 \\
+      \quad Nivel & 47.8 & 120.6 & 68.1 & 49.5 \\
+      \bottomrule
+    \end{tabular}
+    \fuentecuadro[La pérdida es la caída de log-verosimilitud perfilada frente a $\hat\lambda$, en una rejilla de $\lambda$ de $-0.10$ a $1.00$ con paso de $0.01$. La ganancia capturada es la fracción de la mejora de log-verosimilitud entre el nivel y el óptimo que obtiene el logaritmo.]{elaboración propia con datos de la ENIGH 2018--2024 (INEGI); \nb{15}.}
+  \end{threeparttable}
+\end{table}

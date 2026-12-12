@@ -19,6 +19,9 @@ data/min_sin_acento_baja/
 !data/interim/.gitkeep
 !data/processed/.gitkeep
 
+# LaTeX build files (thesis)
+tesis/latex/build/
+
 # Generated outputs
 tmp/
 outputs/*
